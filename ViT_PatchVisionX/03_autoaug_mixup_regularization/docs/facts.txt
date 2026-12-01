@@ -1,0 +1,59 @@
+full: val 48.50 test 47.39 top5 73.59 f1 47.05 gap 49.8 ece 5.95 attn 0.660 best_ep 153 epochs 213 71 min 20.1 s/ep conf 41.5
+e4: val 53.33 test 53.00 top5 78.10 f1 52.74 gap 46.8 ece 10.45 attn 0.656 best_ep 252 epochs 300 277 min 55.5 s/ep conf 42.5
+r8_02: val 51.67 test 50.05 top5 74.46 f1 49.50 gap 48.8 ece 8.35 attn 0.681 best_ep 231 epochs 300 148 min 29.6 s/ep conf 41.7
+r8_03: val 54.00 test 54.82 top5 79.24 f1 54.56 gap 45.3 ece 18.33 attn 0.722 best_ep 295 epochs 300 147 min 29.4 s/ep conf 36.5
+r8_03 vs e4: diff +1.81 n10 427 n01 322 p 1.4e-04
+r8_03 vs r8_02: diff +4.75 n10 606 n01 331 p 1.9e-19
+r8_03 vs full: diff +7.44 n10 716 n01 285 p 2.1e-43
+e4 vs full: diff +5.63 n10 658 n01 332 p 1.9e-25
+r8_02 vs full: diff +2.69 n10 592 n01 436 p 1.3e-06
+e4 vs r8_02: diff +2.93 n10 558 n01 388 p 3.6e-08
+full: lowest val loss 2.322 @ 140, final 2.436; clean >=99 first @ 180; final clean 99.7; final gap 52.3; final gate mean 0.496 sparsity 0.0060; final val 48.00
+  full ep50: val 29.83
+  full ep100: val 45.67
+  full ep150: val 47.83
+  full ep200: val 46.83
+e4: lowest val loss 2.049 @ 193, final 2.080; clean >=99 first @ 210; final clean 99.5; final gap 46.5; final gate mean 0.482 sparsity 0.0121; final val 53.00
+  e4 ep50: val 29.50
+  e4 ep100: val 45.17
+  e4 ep150: val 49.83
+  e4 ep200: val 51.67
+  e4 ep250: val 52.67
+  e4 ep300: val 53.00
+r8_02: lowest val loss 2.240 @ 130, final 2.301; clean >=99 first @ 130; final clean 100.0; final gap 49.2; final gate mean 0.498 sparsity 0.0000; final val 50.83
+  r8_02 ep50: val 35.17
+  r8_02 ep100: val 45.50
+  r8_02 ep150: val 49.17
+  r8_02 ep200: val 50.50
+  r8_02 ep250: val 51.17
+  r8_02 ep300: val 50.83
+r8_03: lowest val loss 2.062 @ 189, final 2.126; clean >=99 first @ 245; final clean 99.3; final gap 45.3; final gate mean 0.497 sparsity 0.0000; final val 54.00
+  r8_03 ep50: val 29.83
+  r8_03 ep100: val 43.17
+  r8_03 ep150: val 49.50
+  r8_03 ep200: val 52.50
+  r8_03 ep250: val 53.50
+  r8_03 ep300: val 54.00
+EMA gain r8_03 after ep50 mean 1.46 max 5.33
+full val attn peak 0.701 @ 36, final 0.656
+e4 val attn peak 0.671 @ 48, final 0.655
+r8_02 val attn peak 0.684 @ 297, final 0.684
+r8_03 val attn peak 0.759 @ 40, final 0.720
+r8_03 vs e4: diff +1.81 n10 427 n01 322 p 1.4e-04; both right 2750 both wrong 2295; species better 115 worse 81 same 4 median +1.72
+  species gains vs e4: Winter Wren +24.9, Brown Pelican +14.7, Brewer Sparrow +14.3 | losses: Pelagic Cormorant -16.4, Slaty backed Gull -13.3, Pine Warbler -12.7
+r8_03 vs r8_02: diff +4.75 n10 606 n01 331 p 1.9e-19; both right 2571 both wrong 2286; species better 150 worse 46 same 4 median +4.80
+  species gains vs r8_02: Least Auklet +32.4, Winter Wren +27.4, American Three toed Woodpecker +25.5 | losses: Elegant Tern -14.7, Black Tern -14.1, Whip poor Will -12.8
+full species: median 47.6; >80 5; <20 17; =0 0
+e4 species: median 54.3; >80 12; <20 6; =0 0
+r8_02 species: median 51.1; >80 10; <20 13; =0 0
+r8_03 species: median 56.7; >80 12; <20 6; =0 0
+easiest: Evening Grosbeak 91.2, Green Violetear 87.1, Painted Bunting 86.8, Red bellied Woodpecker 86.2, White breasted Kingfisher 86.2, Yellow headed Blackbird 85.2, Red cockaded Woodpecker 84.7, Cerulean Warbler 84.2, Rose breasted Grosbeak 82.8, Magnolia Warbler 82.8
+hardest: American Crow 4.0, Shiny Cowbird 11.8, Herring Gull 12.2, Pelagic Cormorant 14.8, Black Tern 16.3, California Gull 19.5, Slaty backed Gull 20.0, Western Wood Pewee 20.8, Elegant Tern 20.8, Clay colored Sparrow 21.1
+confusions: Herring Gull → California Gull 10; Long tailed Jaeger → Pomarine Jaeger 9; Whip poor Will → Chuck will Widow 8; Elegant Tern → Caspian Tern 8; Western Gull → California Gull 8; Caspian Tern → Common Tern 7; Western Wood Pewee → Olive sided Flycatcher 7; Barn Swallow → Cliff Swallow 7; Pomarine Jaeger → Black footed Albatross 7; Pelagic Cormorant → Red faced Cormorant 7; American Crow → Fish Crow 7; Ring billed Gull → California Gull 7
+models: Round 03 r8 + Mixup/CutMix 54.82 (4.27 M); Round 01 E4 53.00 (4.27 M); CNN large (round 02 r8) 51.52 (11.28 M); Round 02 r8 50.05 (4.27 M); CNN small (round 02 r8) 47.65 (4.22 M); Round 01 `full` 47.39 (4.27 M); Plain ViT (round 02 r8) 42.03 (4.31 M)
+r8_03 vs CNN large r8: diff +3.31 n10 679 n01 487 p 2.1e-08
+mixing steps: mixup 12529 cutmix 12671 total 25200; lam mean 0.59 median 0.66
+full cfg: mix on aug strong dp 0.1 ls 0.1 wd 0.05 es 60
+e4 cfg: mix on aug auto dp 0.3 ls 0.1 wd 0.05 es 0
+r8_02 cfg: mix off aug auto dp 0.4 ls 0.2 wd 0.2 es 0
+r8_03 cfg: mix on aug auto dp 0.4 ls 0.2 wd 0.2 es 0

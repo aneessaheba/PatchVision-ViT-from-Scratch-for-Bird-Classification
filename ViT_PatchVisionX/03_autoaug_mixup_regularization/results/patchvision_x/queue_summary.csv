@@ -1,0 +1,2 @@
+experiment,best_epoch,epochs_run,val_acc1_at_best,overfit_gap_clean_minus_val,test_acc1,test_acc5,test_macro_f1,test_ece,test_attn_in_box,train_time_s
+patchvision_x/r8_mixup_cutmix,295,300,54.0,45.33333333333333,54.81532619951674,79.23714187090093,54.56140793553398,18.328133512066856,0.7216094467695063,8829.18676352501
