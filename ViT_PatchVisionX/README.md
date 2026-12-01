@@ -1,19 +1,205 @@
-# PatchVision-X: round 01 vs round 02
+# PatchVision-X: round 01 vs round 02 vs round 03
 
-![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![pretrained](https://img.shields.io/badge/pretrained%20weights-none-red) ![model](https://img.shields.io/badge/model-PatchVision--X%204.27M-orange) ![rounds](https://img.shields.io/badge/rounds-2%20done-green) ![best](https://img.shields.io/badge/best%20test%20top--1-53.00%25%20(round%2001%20E4)-brightgreen) ![seeds](https://img.shields.io/badge/seeds-1%20of%203-yellow)
+![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![pretrained](https://img.shields.io/badge/pretrained%20weights-none-red) ![model](https://img.shields.io/badge/model-PatchVision--X%204.27M-orange) ![rounds](https://img.shields.io/badge/rounds-3%20done-green) ![best](https://img.shields.io/badge/best%20test%20top--1-54.82%25%20(round%2003)-brightgreen) ![seeds](https://img.shields.io/badge/seeds-1%20of%203-yellow)
 
-PatchVision-X is the project's main model: a 4.27 M-parameter graph-attention Vision Transformer with a local feature block (LFE), multi-scale attention and four training-time extras (bird-box attention loss, flip-consistency loss, box-guided crop, EMA weights), trained **from scratch** on CUB-200-2011 (5,394 training photos, about 27 per species). Each experiment round has its own folder with its own detailed README. **This page compares the two rounds**: what changed in the training recipe, what it did to accuracy, memorizing, confidence and attention, and where the change came from.
+PatchVision-X is the project's main model: a 4.27 M-parameter graph-attention Vision Transformer with a local feature block (LFE), multi-scale attention and four training-time extras (bird-box attention loss, flip-consistency loss, box-guided crop, EMA weights), trained **from scratch** on CUB-200-2011 (5,394 training photos, about 27 per species). Each experiment round has its own folder with its own detailed README. **This page compares the rounds**: what changed in the training recipe, what it did to accuracy, memorizing, confidence and attention, and where the change came from. **Part A** (just below) puts all three rounds side by side in simple words. **Part B** (sections 1 to 9) is the original, more detailed round 01 vs round 02 comparison.
 
 | Folder | Training recipe | Result (test top-1) |
 |---|---|---|
 | [`01_strongaug_mixup_cutmix/`](01_strongaug_mixup_cutmix) | `strong` augmentation (all operations stacked) + Mixup/CutMix, early stopping. `full` run, four one-change trials, and two combined runs (E4). | `full` 47.39 %, **E4 53.00 %** |
 | [`02_autoaug_nomix_regularization/`](02_autoaug_nomix_regularization) | `auto` augmentation (one TrivialAugment operation), **no Mixup/CutMix**, 300 epochs, then a one-change-at-a-time search (drop-path, label smoothing, weight decay, SAM) and the winners combined (r8). The same round as the CNNs and the plain ViT. | r8 50.05 % |
+| [`03_autoaug_mixup_regularization/`](03_autoaug_mixup_regularization) | round 02's r8 (drop-path 0.4 + label smoothing 0.2 + weight decay 0.2) with **Mixup/CutMix turned back on**. One run. | **54.82 %** (best so far) |
 
-The model is identical in both rounds and **the four extras are on in every run**. The code (model, data pipeline, losses, trainer) is in the shared package [`../Vision_Transformer/patchvision`](../Vision_Transformer/patchvision); the data (`CUB_200_2011/`, `DataPreprocessing_Results/`) is read from the repository root. The plain ViT that PatchVision-X is built on is in [`../Vision_Transformer`](../Vision_Transformer).
+The model is identical in all three rounds and **the four extras are on in every run**. The code (model, data pipeline, losses, trainer) is in the shared package [`../Vision_Transformer/patchvision`](../Vision_Transformer/patchvision); the data (`CUB_200_2011/`, `DataPreprocessing_Results/`) is read from the repository root. The plain ViT that PatchVision-X is built on is in [`../Vision_Transformer`](../Vision_Transformer).
 
-> **Jump to:** [Result in one minute](#1-the-result-in-one-minute) · [The two recipes](#2-the-two-recipes) · [Where the change came from](#3-where-the-change-came-from) · [Training](#4-how-training-went) · [Results in detail](#5-results-in-detail) · [Against the other models](#6-against-the-plain-vit-and-the-cnns) · [Takeaways](#7-what-we-learned) · [Limits](#8-limits) · [Reproduce](#9-reproduce-the-figures)
+> **Part A, all three rounds:** [Short answer](#a1-the-short-answer) · [Words used](#a2-words-used-on-this-page) · [The recipes](#a3-the-three-recipes-in-one-picture) · [Scores](#a4-the-scores) · [Photo mixing](#a5-the-big-lesson-photo-mixing) · [What it sees](#a6-what-the-model-sees-in-round-03) · [Training](#a7-how-training-went) · [Confidence](#a8-is-it-honest-about-how-sure-it-is) · [Species](#a9-which-bird-species-got-better) · [Photos](#a10-real-photos-fixed-and-broken) · [Other models](#a11-against-the-other-models) · [Learned](#a12-what-we-learned-from-all-three-rounds) · [Limits](#a13-what-we-do-not-know-yet)
+>
+> **Part B, round 01 vs round 02 in detail:** [Result in one minute](#1-the-result-in-one-minute) · [The two recipes](#2-the-two-recipes) · [Where the change came from](#3-where-the-change-came-from) · [Training](#4-how-training-went) · [Results in detail](#5-results-in-detail) · [Against the other models](#6-against-the-plain-vit-and-the-cnns) · [Takeaways](#7-what-we-learned) · [Limits](#8-limits) · [Reproduce](#9-reproduce-the-figures)
 
 ---
+
+# Part A: all three rounds
+
+## A1. The short answer
+
+**Round 03 is the best PatchVision-X so far: it names 54.82 % of new bird photos correctly.**
+
+| | Round 01 `full` | Round 01 E4 | Round 02 r8 | **Round 03** |
+|---|---|---|---|---|
+| Photo mixing (Mixup/CutMix) | on | on | **off** | **on** |
+| Stronger regularizers (drop-path 0.4, label smoothing 0.2, weight decay 0.2) | no | partly (drop-path 0.3) | yes | **yes** |
+| **Test top-1** (new photos named right) | 47.39 % | 53.00 % | 50.05 % | **54.82 %** |
+| Test top-5 (right answer in its top 5 guesses) | 73.59 % | 78.10 % | 74.46 % | **79.24 %** |
+| Memorizing gap (lower = better) | 49.8 | 46.8 | 48.8 | **45.3** |
+| Looks at the bird (share of attention on the bird) | 0.66 | 0.66 | 0.68 | **0.72** |
+| Confidence error (lower = better) | **5.95 %** | 10.45 % | 8.35 % | 18.33 % |
+
+Same model, same 5,794 test photos, seed 42.
+
+In plain words:
+
+1. **Round 03 wins.** It beats the old best (round 01 E4) by **1.81 points**: it gets 427 photos right that E4 gets wrong, and E4 gets 322 right that round 03 gets wrong. The test says this is not luck on these photos (p = 0.0001).
+2. **Photo mixing is the most important trick.** Round 02 turned it off and lost points. Round 03 turned it back on and gained **4.75 points**.
+3. **The stronger regularizers also help**, but less once mixing is on.
+4. **Round 03 memorizes the least and looks at the bird the most.**
+5. **One thing got worse:** round 03 is right 54.8 % of the time but only *says* it is 36.5 % sure. It is too modest. This can be fixed after training.
+
+![The score round by round](docs/figures/y01_score_journey.png)
+
+---
+
+## A2. Words used on this page
+
+| Word | What it means here |
+|---|---|
+| **Top-1** | out of all test photos, how many the model names correctly (its first guess) |
+| **Top-5** | how often the right species is somewhere in the model's 5 best guesses |
+| **Memorizing gap** | score on the training photos minus score on new photos. Big gap = the model learned the training photos by heart instead of learning birds |
+| **Photo mixing (Mixup/CutMix)** | two training photos are blended (Mixup) or a patch of one is pasted on the other (CutMix); the answer is blended too, e.g. "70 % bunting, 30 % jay" |
+| **Drop-path** | during training, randomly skip some layers of the model, so it cannot lean on one path |
+| **Label smoothing** | never tell the model "100 % this species", only e.g. "80 %", so it does not become over-sure |
+| **Weight decay** | keeps the model's numbers small, so it stays simple |
+| **Confidence error (ECE)** | the gap between how sure the model says it is and how often it is really right |
+| **p** | the chance that a difference this big happens by luck. Small p (below 0.05) = real difference |
+
+---
+
+## A3. The three recipes in one picture
+
+![The four recipes](docs/figures/y03_recipes.png)
+
+* **Round 01** used strong photo changes and photo mixing. Its best run (E4) also turned up drop-path.
+* **Round 02** switched photo mixing **off** and searched, one change at a time, for the best regularizers. The winners were drop-path 0.4, label smoothing 0.2 and weight decay 0.2.
+* **Round 03** took round 02's winners and switched photo mixing back **on**. Nothing else changed.
+
+The model, the four extras, the optimizer and the data are the same everywhere. Full details: [round 01](01_strongaug_mixup_cutmix/README.md), [round 02](02_autoaug_nomix_regularization/README.md), [round 03](03_autoaug_mixup_regularization/README.md).
+
+---
+
+## A4. The scores
+
+![Six measures](docs/figures/y02_six_measures.png)
+
+Round 03 is best on five of the six measures. The only one it loses is the confidence error (see [A8](#a8-is-it-honest-about-how-sure-it-is)).
+
+![Out of 100 photos](docs/figures/y10_out_of_100_photos.png)
+
+Out of every 100 new bird photos, round 03 names about 55 correctly, round 01 `full` about 47. With 200 species, guessing would get less than 1.
+
+### Is round 03 really better, or just lucky?
+
+Each pair below is tested on the **same** 5,794 photos:
+
+| Round 03 compared with | Change | Photos only round 03 got right | Photos only the other got right | Real? |
+|---|---|---|---|---|
+| Round 01 E4 (old best) | **+1.81** | 427 | 322 | yes (p = 0.0001) |
+| Round 02 r8 | **+4.75** | 606 | 331 | yes (p < 0.0001) |
+| Round 01 `full` | **+7.44** | 716 | 285 | yes (p < 0.0001) |
+
+---
+
+## A5. The big lesson: photo mixing
+
+![Photo mixing effect](docs/figures/y04_photo_mixing_effect.png)
+
+We measured the effect of photo mixing twice, from opposite sides:
+
+* **Taking it away** (round 01 `full` → round 02 r0): **−3.28 points**. In this step the photo changes and the stopping rule also changed, so not all of the drop is from mixing.
+* **Putting it back** (round 02 r8 → round 03): **+4.75 points**. Here **only** mixing changed, so this is a clean measure.
+
+Both say the same thing: **for PatchVision-X, photo mixing is worth roughly 3 to 5 points.** The stronger regularizers from round 02 did not replace it. Used together, the two add up.
+
+---
+
+## A6. What the model sees in round 03
+
+![Round 03 training photos](docs/figures/y05_round03_training_photos.png)
+
+Every training photo first gets **one** gentle random change (crop, flip and one effect, like round 02), and then it is **mixed** with another photo in the batch (like round 01). The model has to answer "10 % bunting, 90 % jay" or "69 % bunting, 31 % jay". It never sees the same clean photo with one clean label twice. This makes it much harder to memorize. In round 03 every single training step (25,200 of them) was mixed.
+
+---
+
+## A7. How training went
+
+![Training curves](docs/figures/y06_training_curves.png)
+
+* **Score on new photos (top left):** round 03 starts **slower**. At epoch 100 it is behind the others (43.2 %). But it keeps climbing and is on top from about epoch 160 to the end. Its best epoch is 295 of 300, so it was **still improving when training stopped**.
+* **Score on training photos (top right):** round 03 memorizes the **slowest**. It reaches 99 % only at epoch 245. Round 02 r8 (no mixing) got there at epoch 130.
+* **Memorizing gap (bottom left):** round 03 has the smallest gap almost the whole time; it ends at 45.3 points.
+* **Looking at the bird (bottom right):** round 03 learns to look at the bird fastest and stays highest (about 0.72 at the end).
+
+![Race of the three rounds](docs/animations/y_race_three_rounds.gif)
+
+*The race: score on new photos (left) and on training photos (right), epoch by epoch.*
+
+---
+
+## A8. Is it honest about how sure it is?
+
+![Confidence](docs/figures/y07_confidence.png)
+
+* **Every PatchVision-X run is too modest:** it is right more often than it says (all curves are above the dotted line).
+* **Round 03 is the most modest:** it says it is 36.5 % sure on average, but it is right 54.8 % of the time. That is why its confidence error (18.3 %) is the highest.
+* **Why (likely):** label smoothing and photo mixing both teach the model never to be 100 % sure. Round 03 uses both.
+* **Does it matter?** Not for the score: the top-1 answer stays the same. It matters only if someone uses the confidence number itself. A simple fix after training ("temperature scaling") can correct it. It is not applied yet.
+
+---
+
+## A9. Which bird species got better?
+
+![Species](docs/figures/y08_species.png)
+
+* **Against round 01 E4:** 115 species better, 81 worse, 4 the same.
+* **Against round 02 r8:** 150 species better, 46 worse, 4 the same. Adding photo mixing helped most species.
+* There are only 30 test photos per species, so one species can jump by 10 to 20 points by chance. The **count** of species that improved is what matters.
+* The hardest birds are still the same: plain black, grey or white birds with close look-alikes (crows, gulls, terns).
+
+---
+
+## A10. Real photos: fixed and broken
+
+![Photos fixed and broken](docs/figures/y09_photos_fixed_and_broken.png)
+
+Compared with round 01 E4, round 03 **fixed 427** test photos and **broke 322**. Most of the "broken" ones go to a close relative (for example Black footed Albatross → Sooty Albatross), which is the same kind of mistake the fixed ones had before. 2,750 photos are right in both; 2,295 are wrong in both.
+
+---
+
+## A11. Against the other models
+
+![Against the other models](docs/figures/y11_against_other_models.png)
+
+* **Round 03 is now the best model in the whole project**, including CNN large, which is 2.6 times bigger (+3.31 points, p < 0.0001).
+* At the same size, it is 7.2 points ahead of CNN small and 12.8 ahead of the plain ViT.
+* **Fairness note:** the CNNs and the plain ViT have not had a round 03 yet. Their best runs are from round 02 (no photo mixing). Photo mixing did not help the CNNs in round 02, but it may help the plain ViT.
+
+---
+
+## A12. What we learned from all three rounds
+
+1. **Photo mixing (Mixup/CutMix) is the most important training trick for PatchVision-X.** Without it, the model loses about 3 to 5 points.
+2. **Stronger regularizers (drop-path 0.4, label smoothing 0.2, weight decay 0.2) help on top of mixing** (+1.8 points over E4), though less than without mixing (+6.0 in round 02).
+3. **Combining the best of round 01 and round 02 gave the best result: 54.82 %.**
+4. **Memorizing went down a little each time** (49.8 → 46.8 → 45.3 points), but the model still learns almost all training photos by heart. With only about 27 photos per species, this is hard to stop.
+5. **The model looks at the bird more and more** (0.66 → 0.68 → 0.72 of its attention inside the bird box).
+6. **PatchVision-X is too modest about its answers**, and round 03 the most. This needs a fix before the confidence numbers are used.
+
+---
+
+## A13. What we do not know yet
+
+- **Only one seed (42).** The +1.81 over E4 is the smallest step, so it needs seeds 43 and 44 to be sure.
+- **One round-03 run.** The three regularizers were changed together, so we do not know which one helps most when mixing is on.
+- **It was still improving at epoch 300.** A longer run might add a little more; not tested.
+- **Confidence not fixed yet** (temperature scaling not applied).
+- **The other models have no round 03.**
+
+Figures for Part A: `python ViT_PatchVisionX/docs/make_comparison_03.py` (writes `docs/figures/y01 … y11`, `docs/animations/y_race_three_rounds.gif` and `docs/facts_03.txt` with every number used above).
+
+---
+
+# Part B: round 01 vs round 02 in detail
+
+*This part was written before round 03. Its numbers are unchanged. Where a statement was overtaken by round 03, a note says so.*
 
 ## 1. The result in one minute
 
@@ -165,11 +351,12 @@ All four models went through the same two rounds with the same settings ([`../Vi
 | Round 02 final (r8) | 50.05 % | 42.03 % | 47.65 % | **51.52 %** |
 | Round 01 → round 02 | +2.66 | +2.51 | +4.00 | +5.66 |
 | Best single change in round 02 | drop-path (0.4 on validation, 0.5 on test) | drop-path 0.4 | weight decay 0.2 | weight decay 0.2 |
-| Best of all rounds | **53.00 % (E4)** | 42.03 % | 47.65 % | 51.52 % |
+| Best of rounds 01 and 02 | **53.00 % (E4)** | 42.03 % | 47.65 % | 51.52 % |
+| Best including round 03 | **54.82 % (round 03)** | 42.03 % | 47.65 % | 51.52 % |
 
 * **PatchVision-X behaves like a ViT, not like a CNN.** Dropping Mixup/CutMix cost both transformers exactly 3.3 points and neither CNN anything; drop-path is the best single change for both transformers and hurts the CNNs.
 * **It is the best model of its size in both rounds**: +8.0 points over the plain ViT and +2.4 over CNN small in round 02. Only CNN large, with 2.6 times the parameters, edges ahead in round 02 (+1.5).
-* **Its best result overall (E4, 53.00 %) is the best in the project**, ahead of CNN large's best (51.52 %).
+* **Its best result overall (E4, 53.00 %) is the best in the project**, ahead of CNN large's best (51.52 %). *Update: round 03 has since raised this to 54.82 % ([A11](#a11-against-the-other-models)).*
 
 ---
 
@@ -180,14 +367,14 @@ All four models went through the same two rounds with the same settings ([`../Vi
 3. **Memorizing is reduced only a little.** The gap moved from 49.8 to 48.8 points (E4: 46.8); PatchVision-X still reaches about 100 % on its training photos with every recipe tried so far.
 4. **Without mixed photos the bird-box loss works more cleanly:** attention on the bird keeps rising until the last epoch and ends higher (0.68).
 5. **PatchVision-X is under-confident in both rounds**: its confidence stays near 42 % while accuracy rises, so ECE grows with accuracy.
-6. **The natural next step is to combine both rounds' lessons**: r8's regularizers with Mixup/CutMix turned back on. It is not run yet.
+6. **The natural next step is to combine both rounds' lessons**: r8's regularizers with Mixup/CutMix turned back on. *Update: this is round 03. It reached 54.82 %, the best so far ([Part A](#part-a-all-three-rounds), [round 03 README](03_autoaug_mixup_regularization/README.md)).*
 
 ---
 
 ## 8. Limits
 
 - **One seed.** All numbers are seed 42. The differences are significant on the test photos, but they are not shown to hold for another random seed; that needs the three-seed runs.
-- **Not a clean A/B test.** Round 01 → round 02 changed augmentation, mixing, stopping and regularization together. Section 3 separates them using round 02's own runs, which shows the order of the steps, not every possible combination (r8's regularizers with Mixup/CutMix kept on was not tried).
+- **Not a clean A/B test.** Round 01 → round 02 changed augmentation, mixing, stopping and regularization together. Section 3 separates them using round 02's own runs, which shows the order of the steps, not every possible combination (r8's regularizers with Mixup/CutMix kept on was not tried here; it was tried later as round 03, see [Part A](#a5-the-big-lesson-photo-mixing)).
 - **`full` stopped early, round 02 ran 300 epochs.** E4 also ran 300 epochs, so the E4 vs r8 comparison has equal budgets.
 - **SAM left out of r8 by choice** (section 2), although it passed the rule by one validation photo.
 - **Different hardware.** `full`: RTX 4090, PyTorch 2.5.1; E4 and round 02: RTX 5090, PyTorch 2.11. Accuracy should be unaffected; times are not comparable.
@@ -201,18 +388,26 @@ All four models went through the same two rounds with the same settings ([`../Vi
 python ViT_PatchVisionX/docs/make_comparison.py
 ```
 
-It reads only finished results (`01_strongaug_mixup_cutmix/results/{full,ovf5_dp0.3_autoaug}/` and `02_autoaug_nomix_regularization/results/patchvision_x/`) and writes `docs/figures/x01 … x07`, `docs/animations/x_race_round01_vs_round02.gif` and `docs/facts.txt` (every number quoted on this page). Model weights (`*.pt`) are not stored in Git. On Windows, set `PYTHONIOENCODING=utf-8` first.
+It reads only finished results (`01_strongaug_mixup_cutmix/results/{full,ovf5_dp0.3_autoaug}/` and `02_autoaug_nomix_regularization/results/patchvision_x/`) and writes `docs/figures/x01 … x07`, `docs/animations/x_race_round01_vs_round02.gif` and `docs/facts.txt` (every number quoted in Part B). Model weights (`*.pt`) are not stored in Git. On Windows, set `PYTHONIOENCODING=utf-8` first.
+
+The Part A figures (all three rounds) come from a second script, which also reads `03_autoaug_mixup_regularization/results/patchvision_x/r8_mixup_cutmix/`:
+
+```bash
+python ViT_PatchVisionX/docs/make_comparison_03.py
+```
 
 ```
 ViT_PatchVisionX/
-├── README.md                         this page: round 01 vs round 02
+├── README.md                         this page: round 01 vs round 02 vs round 03
 ├── docs/
-│   ├── make_comparison.py            figures + facts for this page
-│   ├── facts.txt
-│   ├── figures/                      x01 ... x07
-│   └── animations/                   x_race_round01_vs_round02.gif
+│   ├── make_comparison.py            figures + facts for Part B (round 01 vs 02)
+│   ├── make_comparison_03.py         figures + facts for Part A (all three rounds)
+│   ├── facts.txt  facts_03.txt
+│   ├── figures/                      x01 ... x07 (Part B), y01 ... y11 (Part A)
+│   └── animations/                   x_race_round01_vs_round02.gif, y_race_three_rounds.gif
 ├── 01_strongaug_mixup_cutmix/        round 01: full, trials, E4: code, results, README
-└── 02_autoaug_nomix_regularization/  round 02: r0-r8: code, results, README
+├── 02_autoaug_nomix_regularization/  round 02: r0-r8: code, results, README
+└── 03_autoaug_mixup_regularization/  round 03: r8 + Mixup/CutMix: code, results, README
 ```
 
 The shared code (model, data, trainer) is in [`../Vision_Transformer/patchvision`](../Vision_Transformer/patchvision).

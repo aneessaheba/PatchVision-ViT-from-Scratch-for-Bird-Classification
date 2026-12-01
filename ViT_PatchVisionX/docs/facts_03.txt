@@ -1,0 +1,24 @@
+full: val 48.50 test 47.39 top5 73.59 f1 47.05 gap 49.8 ece 5.95 attn 0.660 best_ep 153/213 71 min
+e4: val 53.33 test 53.00 top5 78.10 f1 52.74 gap 46.8 ece 10.45 attn 0.656 best_ep 252/300 277 min
+r02: val 51.67 test 50.05 top5 74.46 f1 49.50 gap 48.8 ece 8.35 attn 0.681 best_ep 231/300 148 min
+r03: val 54.00 test 54.82 top5 79.24 f1 54.56 gap 45.3 ece 18.33 attn 0.722 best_ep 295/300 147 min
+e4 vs full: +5.63, 658/332, p=1.9e-25
+r02 vs full: +2.69, 592/436, p=1.3e-06
+r02 vs e4: -2.93, 388/558, p=3.6e-08
+r03 vs full: +7.44, 716/285, p=2.1e-43
+r03 vs e4: +1.81, 427/322, p=0.00014
+r03 vs r02: +4.75, 606/331, p=1.9e-19
+mixing away: 47.39 -> 44.11, -3.28, 448/638, p=9e-09
+mixing back: 50.05 -> 54.82, +4.75, 606/331, p=1.9e-19
+full: clean>=99 first @ 180, last gap 51.7, peak attn 0.701 @ 36, last attn 0.656; val@100 45.67
+e4: clean>=99 first @ 210, last gap 46.5, peak attn 0.671 @ 48, last attn 0.655; val@100 45.17
+r02: clean>=99 first @ 130, last gap 49.2, peak attn 0.684 @ 297, last attn 0.684; val@100 45.50
+r03: clean>=99 first @ 245, last gap 45.3, peak attn 0.759 @ 40, last attn 0.720; val@100 43.17
+full: says 41.5, right 47.39, ece 5.95
+e4: says 42.5, right 53.00, ece 10.45
+r02: says 41.7, right 50.05, ece 8.35
+r03: says 36.5, right 54.82, ece 18.33
+species r03 vs e4: up 115 down 81 same 4 median +1.72
+species r03 vs r02: up 150 down 46 same 4 median +4.80
+r03 vs e4 photos: fixed 427 broken 322 both right 2750 both wrong 2295
+r03 vs CNN large: +3.31, 679/487, p=2.1e-08
