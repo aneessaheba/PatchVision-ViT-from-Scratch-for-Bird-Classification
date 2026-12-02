@@ -1,18 +1,21 @@
-# PatchVision-X: round 01 vs round 02 vs round 03
+# PatchVision-X: round 01 vs round 02 vs round 03 (+ round 04, self-supervised)
 
-![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![pretrained](https://img.shields.io/badge/pretrained%20weights-none-red) ![model](https://img.shields.io/badge/model-PatchVision--X%204.27M-orange) ![rounds](https://img.shields.io/badge/rounds-3%20done-green) ![best](https://img.shields.io/badge/best%20test%20top--1-54.82%25%20(round%2003)-brightgreen) ![seeds](https://img.shields.io/badge/seeds-1%20of%203-yellow)
+![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![pretrained](https://img.shields.io/badge/pretrained%20weights-none-red) ![model](https://img.shields.io/badge/model-PatchVision--X%204.27M-orange) ![rounds](https://img.shields.io/badge/rounds-4%20done-green) ![best](https://img.shields.io/badge/best%20test%20top--1-54.82%25%20(round%2003)-brightgreen) ![seeds](https://img.shields.io/badge/seeds-1%20of%203-yellow)
 
-PatchVision-X is the project's main model: a 4.27 M-parameter graph-attention Vision Transformer with a local feature block (LFE), multi-scale attention and four training-time extras (bird-box attention loss, flip-consistency loss, box-guided crop, EMA weights), trained **from scratch** on CUB-200-2011 (5,394 training photos, about 27 per species). Each experiment round has its own folder with its own detailed README. **This page compares the rounds**: what changed in the training recipe, what it did to accuracy, memorizing, confidence and attention, and where the change came from. **Part A** (just below) puts all three rounds side by side in simple words. **Part B** (sections 1 to 9) is the original, more detailed round 01 vs round 02 comparison.
+PatchVision-X is the project's main model: a 4.27 M-parameter graph-attention Vision Transformer with a local feature block (LFE), multi-scale attention and four training-time extras (bird-box attention loss, flip-consistency loss, box-guided crop, EMA weights), trained **from scratch** on CUB-200-2011 (5,394 training photos, about 27 per species). Each experiment round has its own folder with its own detailed README. **This page compares the rounds**: what changed in the training recipe, what it did to accuracy, memorizing, confidence and attention, and where the change came from. **Part A** (just below) puts rounds 01 to 03 side by side in simple words. **Part C** adds round 04 (self-supervised pretraining with DINO, which did not help). **Part B** (sections 1 to 9) is the original, more detailed round 01 vs round 02 comparison.
 
 | Folder | Training recipe | Result (test top-1) |
 |---|---|---|
 | [`01_strongaug_mixup_cutmix/`](01_strongaug_mixup_cutmix) | `strong` augmentation (all operations stacked) + Mixup/CutMix, early stopping. `full` run, four one-change trials, and two combined runs (E4). | `full` 47.39 %, **E4 53.00 %** |
 | [`02_autoaug_nomix_regularization/`](02_autoaug_nomix_regularization) | `auto` augmentation (one TrivialAugment operation), **no Mixup/CutMix**, 300 epochs, then a one-change-at-a-time search (drop-path, label smoothing, weight decay, SAM) and the winners combined (r8). The same round as the CNNs and the plain ViT. | r8 50.05 % |
 | [`03_autoaug_mixup_regularization/`](03_autoaug_mixup_regularization) | round 02's r8 (drop-path 0.4 + label smoothing 0.2 + weight decay 0.2) with **Mixup/CutMix turned back on**. One run. | **54.82 %** (best so far) |
+| [`04_self_supervised_learning/`](04_self_supervised_learning) | **Step 1:** self-supervised pretraining (DINO) on the training photos **without labels**, 300 epochs. **Step 2:** round 03's recipe exactly, but starting from the step-1 weights instead of random numbers. PatchVision-X only. | 45.84 % (worse than round 03) |
 
-The model is identical in all three rounds and **the four extras are on in every run**. The code (model, data pipeline, losses, trainer) is in the shared package [`../Vision_Transformer/patchvision`](../Vision_Transformer/patchvision); the data (`CUB_200_2011/`, `DataPreprocessing_Results/`) is read from the repository root. The plain ViT that PatchVision-X is built on is in [`../Vision_Transformer`](../Vision_Transformer).
+The model is identical in all four rounds and **the four extras are on in every run**. The code (model, data pipeline, losses, trainer) is in the shared package [`../Vision_Transformer/patchvision`](../Vision_Transformer/patchvision); the data (`CUB_200_2011/`, `DataPreprocessing_Results/`) is read from the repository root. The plain ViT that PatchVision-X is built on is in [`../Vision_Transformer`](../Vision_Transformer).
 
 > **Part A, all three rounds:** [Short answer](#a1-the-short-answer) · [Words used](#a2-words-used-on-this-page) · [The recipes](#a3-the-three-recipes-in-one-picture) · [Scores](#a4-the-scores) · [Photo mixing](#a5-the-big-lesson-photo-mixing) · [What it sees](#a6-what-the-model-sees-in-round-03) · [Training](#a7-how-training-went) · [Confidence](#a8-is-it-honest-about-how-sure-it-is) · [Species](#a9-which-bird-species-got-better) · [Photos](#a10-real-photos-fixed-and-broken) · [Other models](#a11-against-the-other-models) · [Learned](#a12-what-we-learned-from-all-three-rounds) · [Limits](#a13-what-we-do-not-know-yet)
+>
+> **Part C, round 04 (self-supervised):** [Short answer](#c1-the-short-answer) · [What we tried](#c2-what-we-tried) · [What went wrong](#c3-what-went-wrong-in-step-1) · [Step 2](#c4-step-2-learning-from-the-dino-start) · [Learned](#c5-what-we-learned-from-round-04)
 >
 > **Part B, round 01 vs round 02 in detail:** [Result in one minute](#1-the-result-in-one-minute) · [The two recipes](#2-the-two-recipes) · [Where the change came from](#3-where-the-change-came-from) · [Training](#4-how-training-went) · [Results in detail](#5-results-in-detail) · [Against the other models](#6-against-the-plain-vit-and-the-cnns) · [Takeaways](#7-what-we-learned) · [Limits](#8-limits) · [Reproduce](#9-reproduce-the-figures)
 
@@ -197,6 +200,67 @@ Figures for Part A: `python ViT_PatchVisionX/docs/make_comparison_03.py` (writes
 
 ---
 
+# Part C: round 04, self-supervised pretraining
+
+Full details: [round 04 README](04_self_supervised_learning/README.md).
+
+## C1. The short answer
+
+**Round 04 did not help. It named 45.84 % of new bird photos correctly, 8.98 points less than round 03 (54.82 %).**
+
+| | Round 03 | Round 04 |
+|---|---|---|
+| Starting weights | random numbers | weights from self-supervised step 1 (DINO) |
+| Everything else in training | round 03 recipe | **the same** |
+| **Test top-1** | **54.82 %** | 45.84 % |
+| Test top-5 | **79.24 %** | 72.42 % |
+| Memorizing gap (lower = better) | **45.3** | 45.5 |
+| Looks at the bird | 0.72 | **0.76** |
+| Confidence error (lower = better) | 18.33 % | **14.77 %** |
+| Training time (RTX 5090) | **2 h 27 min** | 6 h 27 min (4 h step 1 + 2.5 h step 2) |
+
+On the same 5,794 test photos: only round 04 right on 254, only round 03 right on 773 (p < 0.0001). **Round 03 stays the best.**
+
+![Round 04 against the earlier best runs](04_self_supervised_learning/docs/figures/pvx4_01_overview.png)
+
+## C2. What we tried
+
+* **Step 1 (no labels):** the network studies the 5,394 training photos without species names. Each photo is cut into 6 random views. A *student* network must give the same answer for every view of the same photo as a *teacher* network (a slow average of the student). This method is called **DINO**.
+* **Step 2 (with labels):** the round 03 recipe, unchanged, starting from the step-1 weights.
+* The idea: if step 1 already learns what birds look like, step 2 should learn faster and memorize less.
+
+![Six views of one photo](04_self_supervised_learning/docs/figures/pvx4_02_dino_views.png)
+
+## C3. What went wrong in step 1
+
+* **The teacher gave an almost flat answer after only 20 steps** ("every bird is a bit of everything") and stayed that way for all 300 epochs.
+* **The step-1 features could not tell birds apart:** a check that labels each validation photo by its most similar training photos scored 1 to 2.5 % the whole time. Untrained random weights already score 1.5 %. Round 03's trained network scores 52.7 %.
+* **The features used only about 5 of their 256 directions** (round 03: 166).
+
+![DINO step 1](04_self_supervised_learning/docs/figures/pvx4_03_dino_pretraining.png)
+
+Likely reasons (not tested one by one): far too few photos for DINO (5,394 instead of the usual 1.28 million), a small batch (64 instead of 1,024), small views enlarged to 224 × 224 that often show only background, and settings copied from the paper without tuning.
+
+## C4. Step 2: learning from the DINO start
+
+![Learning curves](04_self_supervised_learning/docs/figures/pvx4_06_learning_curves.png)
+
+* **No head start.** The two runs were level for about 12 epochs, then round 03 pulled ahead and stayed ahead (epoch 100: 43.2 % vs 31.3 % on validation).
+* **Round 04 learned less of everything.** It never reached 99 % on its own training photos (94.7 % at the end); round 03 did at epoch 245.
+* **174 of 200 species got worse**, 25 better.
+
+![Race](04_self_supervised_learning/docs/animations/pvx4_race.gif)
+
+## C5. What we learned from round 04
+
+1. **Self-supervised pretraining with DINO on CUB alone made PatchVision-X worse** (−8.98 points), with the same recipe and seed.
+2. **A bad start is worse than a random start.** The DINO weights slowed training down instead of speeding it up.
+3. **The problem showed in the first epoch** (flat teacher answer, kNN check at chance level). These two numbers are good early warnings.
+4. **Looking at the bird is not enough:** round 04 had the highest attention on the bird (0.76) but lower accuracy.
+5. **Not tested:** other seeds, tuned DINO settings, more unlabelled photos, or a different method such as MAE.
+
+---
+
 # Part B: round 01 vs round 02 in detail
 
 *This part was written before round 03. Its numbers are unchanged. Where a statement was overtaken by round 03, a note says so.*
@@ -353,6 +417,7 @@ All four models went through the same two rounds with the same settings ([`../Vi
 | Best single change in round 02 | drop-path (0.4 on validation, 0.5 on test) | drop-path 0.4 | weight decay 0.2 | weight decay 0.2 |
 | Best of rounds 01 and 02 | **53.00 % (E4)** | 42.03 % | 47.65 % | 51.52 % |
 | Best including round 03 | **54.82 % (round 03)** | 42.03 % | 47.65 % | 51.52 % |
+| Round 04 (DINO start, PatchVision-X only) | 45.84 % | – | – | – |
 
 * **PatchVision-X behaves like a ViT, not like a CNN.** Dropping Mixup/CutMix cost both transformers exactly 3.3 points and neither CNN anything; drop-path is the best single change for both transformers and hurts the CNNs.
 * **It is the best model of its size in both rounds**: +8.0 points over the plain ViT and +2.4 over CNN small in round 02. Only CNN large, with 2.6 times the parameters, edges ahead in round 02 (+1.5).
@@ -379,6 +444,7 @@ All four models went through the same two rounds with the same settings ([`../Vi
 - **SAM left out of r8 by choice** (section 2), although it passed the rule by one validation photo.
 - **Different hardware.** `full`: RTX 4090, PyTorch 2.5.1; E4 and round 02: RTX 5090, PyTorch 2.11. Accuracy should be unaffected; times are not comparable.
 - **Test set seen.** All test results were read. Every decision (winners, final run) was made on validation only.
+- *Update:* round 04 tried self-supervised pretraining (DINO) before round 03's recipe; it was worse (45.84 %), see [Part C](#part-c-round-04-self-supervised-pretraining).
 
 ---
 
@@ -396,9 +462,17 @@ The Part A figures (all three rounds) come from a second script, which also read
 python ViT_PatchVisionX/docs/make_comparison_03.py
 ```
 
+The Part C figures are made inside the round 04 folder:
+
+```bash
+cd ViT_PatchVisionX/04_self_supervised_learning
+python docs/analyze_features.py    # inference-only feature check
+python docs/make_figures.py        # docs/figures/pvx4_01 ... pvx4_13, docs/animations/pvx4_race.gif
+```
+
 ```
 ViT_PatchVisionX/
-├── README.md                         this page: round 01 vs round 02 vs round 03
+├── README.md                         this page: round 01 vs round 02 vs round 03 (+ round 04)
 ├── docs/
 │   ├── make_comparison.py            figures + facts for Part B (round 01 vs 02)
 │   ├── make_comparison_03.py         figures + facts for Part A (all three rounds)
@@ -407,7 +481,8 @@ ViT_PatchVisionX/
 │   └── animations/                   x_race_round01_vs_round02.gif, y_race_three_rounds.gif
 ├── 01_strongaug_mixup_cutmix/        round 01: full, trials, E4: code, results, README
 ├── 02_autoaug_nomix_regularization/  round 02: r0-r8: code, results, README
-└── 03_autoaug_mixup_regularization/  round 03: r8 + Mixup/CutMix: code, results, README
+├── 03_autoaug_mixup_regularization/  round 03: r8 + Mixup/CutMix: code, results, README
+└── 04_self_supervised_learning/      round 04: DINO pretraining + round 03 recipe: code, results, figures, README
 ```
 
 The shared code (model, data, trainer) is in [`../Vision_Transformer/patchvision`](../Vision_Transformer/patchvision).

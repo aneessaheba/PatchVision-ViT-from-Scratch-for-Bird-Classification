@@ -1,0 +1,41 @@
+{
+  "ssl": {
+    "method": "dino",
+    "seed": 42,
+    "epochs": 300,
+    "batch_size": 64,
+    "n_local": 4,
+    "global_scale": [
+      0.32,
+      1.0
+    ],
+    "local_scale": [
+      0.05,
+      0.32
+    ],
+    "img_size": 224,
+    "lr": 0.0005,
+    "min_lr": 1e-06,
+    "warmup_epochs": 10,
+    "weight_decay": 0.04,
+    "weight_decay_end": 0.4,
+    "grad_clip": 3.0,
+    "drop_path": 0.1,
+    "out_dim": 4096,
+    "head_hidden": 1024,
+    "head_bottleneck": 256,
+    "student_temp": 0.1,
+    "teacher_temp": 0.04,
+    "teacher_temp_end": 0.07,
+    "teacher_temp_warmup": 30,
+    "center_momentum": 0.9,
+    "teacher_momentum": 0.996,
+    "freeze_last_layer_epochs": 1,
+    "knn_every": 10,
+    "knn_k": 20,
+    "knn_temp": 0.07,
+    "save_every": 50,
+    "amp": true
+  },
+  "epochs": 300
+}
