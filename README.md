@@ -1,10 +1,24 @@
 # PatchVision: a Vision Transformer vs a CNN, both trained from scratch on 200 bird species
 
-![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![classes](https://img.shields.io/badge/classes-200-lightgrey) ![training](https://img.shields.io/badge/pretrained%20weights-none-red)
+![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![classes](https://img.shields.io/badge/classes-200-lightgrey) ![training](https://img.shields.io/badge/pretrained%20weights-none-red) ![rounds](https://img.shields.io/badge/rounds-01%20to%2004-blue) ![runs](https://img.shields.io/badge/finished%20runs-48-brightgreen) ![best](https://img.shields.io/badge/best%20test%20top--1-54.82%25%20(PatchVision--X%20round%2003)-brightgreen)
 
 **The question.** With only about 27 training photos per species, can a Vision Transformer learned from scratch keep up with a CNN? We built a small hybrid Vision Transformer (**PatchVision-X**), a matched **CNN baseline**, trained both under the same recipe, and compared them on the same 5,794 unseen test photos.
 
-> **Jump to:** [Result in one minute](#1-the-result-in-one-minute) · [The two models](#3-the-two-models-side-by-side) · [Results](#4-results) · [Winner and why](#5-the-winner-and-why) · [E4 study](#7-e4-the-regularization-study) · [Limits](#8-limits-of-this-study) · [Reproduce](#9-how-to-reproduce) · [Inference optimization](#10-inference-optimization-making-patchvision-x-fast)
+> **Latest status (all rounds, 48 finished runs).** Sections 1 to 9 below are the **round 01** study (all models, same untuned recipe) and its E4 follow-up; they are kept as they were, with short *Update* notes. After that, four more training rounds were run. The full story is in **[section 11](#11-rounds-02-to-04-tuning-every-model-then-pushing-patchvision-x)**. In short:
+>
+> | | Plain ViT | PatchVision-X | CNN small | CNN large |
+> |---|---|---|---|---|
+> | Round 01 (same untuned recipe) | 39.52 % | 47.39 % (E4: 53.00 %) | 43.65 % | 45.86 % |
+> | Round 02 (each model tuned, no Mixup/CutMix) | 42.03 % | 50.05 % | 47.65 % | **51.52 %** |
+> | Round 03 (round 02 + Mixup/CutMix back on, PatchVision-X only) | – | **54.82 %** | – | – |
+> | Round 04 (self-supervised DINO pretraining first, PatchVision-X only) | – | 45.84 % (worse) | – | – |
+>
+> * **PatchVision-X round 03 (54.82 %) is the best model in the project**, +3.31 points over the best CNN (CNN large round 02, 2.6× bigger; p < 0.0001).
+> * **But in round 02, with every model tuned and no Mixup/CutMix, CNN large was ahead of PatchVision-X** (51.52 % vs 50.05 %, p = 0.02). PatchVision-X needs Mixup/CutMix; the CNNs have not been tried with round 03's recipe yet.
+> * **Self-supervised pretraining (DINO) on CUB alone did not work**: it collapsed and made PatchVision-X 9 points worse.
+> * **Every model still memorizes**: about 99 % right on training photos, a 45 to 63 point gap to new photos.
+
+> **Jump to:** [Result in one minute](#1-the-result-in-one-minute) · [The two models](#3-the-two-models-side-by-side) · [Results](#4-results) · [Winner and why](#5-the-winner-and-why) · [E4 study](#7-e4-the-regularization-study) · [Limits](#8-limits-of-this-study) · [Reproduce](#9-how-to-reproduce) · [Inference optimization](#10-inference-optimization-making-patchvision-x-fast) · **[Rounds 02 to 04 (latest)](#11-rounds-02-to-04-tuning-every-model-then-pushing-patchvision-x)**
 
 ---
 
@@ -26,6 +40,8 @@
 One seed (42), 5,794 test photos, sampling noise about ±1.3 points.
 
 With the regularization recipe found in E4 (tuned for the ViT only, [section 7](#7-e4-the-regularization-study)), PatchVision-X reaches **53.00 % top-1 / 78.10 % top-5**. The CNNs have not had a comparable tuning pass yet.
+
+*Update: they have now (round 02, [section 11.2](#112-round-02-every-model-gets-its-own-tuning)). Tuned, CNN large reaches 51.52 % and edges past PatchVision-X's round 02 run (50.05 %). PatchVision-X's round 03 (54.82 %) is the best overall ([section 11.3](#113-round-03-patchvision-x-with-mixupcutmix-back-on)).*
 
 </td>
 <td>
@@ -69,6 +85,21 @@ flowchart LR
 | 4 | Built two **CNN baselines** from scratch, trained with the same recipe | [`CNN_Baseline/`](CNN_Baseline) |
 | 5 | Compared everything: accuracy, calibration, cost, per species, significance | this page, [`assets/`](assets) |
 | 6 | **E4**: combine the regularization settings that helped | [`ViT_PatchVisionX/01_strongaug_mixup_cutmix/`](ViT_PatchVisionX/01_strongaug_mixup_cutmix), [section 7](#7-e4-the-regularization-study) |
+| 7 | **Inference optimization, step 1**: same-GPU speed baseline of all four models, profiler | [`Inference_Optimization/`](Inference_Optimization), [section 10](#10-inference-optimization-making-patchvision-x-fast) |
+| 8 | **Round 02, all four models**: new recipe (`auto` augmentation, no Mixup/CutMix, 300 epochs, EMA on), the same one-change runs r0 to r7 for every model, then each model's winners combined (r8) | `*/02_autoaug_nomix_regularization/`, [section 11.2](#112-round-02-every-model-gets-its-own-tuning) |
+| 9 | **Round 03, PatchVision-X**: round 02's r8 with Mixup/CutMix back on → **54.82 %**, best so far | [`ViT_PatchVisionX/03_autoaug_mixup_regularization/`](ViT_PatchVisionX/03_autoaug_mixup_regularization), [section 11.3](#113-round-03-patchvision-x-with-mixupcutmix-back-on) |
+| 10 | **Round 04, PatchVision-X**: self-supervised DINO pretraining on the training photos (no labels), then round 03's recipe → 45.84 %, worse | [`ViT_PatchVisionX/04_self_supervised_learning/`](ViT_PatchVisionX/04_self_supervised_learning), [section 11.4](#114-round-04-self-supervised-pretraining-dino) |
+
+```mermaid
+flowchart LR
+    A["Round 01<br/>same untuned recipe<br/>+ E4 (PatchVision-X)"] --> B["Round 02<br/>all 4 models tuned<br/>r0 to r8, no Mixup/CutMix"]
+    B --> C["Round 03<br/>PatchVision-X:<br/>r8 + Mixup/CutMix<br/>54.82 %"]
+    C --> D["Round 04<br/>PatchVision-X:<br/>DINO pretraining first<br/>45.84 %"]
+    D --> E["Next: 3 seeds,<br/>round 03 recipe for the CNNs<br/>and the plain ViT"]
+    style C fill:#d5e8d4,stroke:#2ca02c
+    style D fill:#f8d7da,stroke:#c0392b
+    style E fill:#eeeeee,stroke:#999999,stroke-dasharray: 5 5
+```
 
 ### The data (shared by both models)
 
@@ -325,6 +356,8 @@ More figures: [`ViT_PatchVisionX/01_strongaug_mixup_cutmix/README.md`](ViT_Patch
 
 > **After E4.** With the tuned recipe, PatchVision-X goes up to 53.00 % top-1 ([section 7](#7-e4-the-regularization-study)), +7.2 points over CNN large. That gap compares a *tuned* ViT with *untuned* CNNs, so the like-for-like numbers above remain the headline. Running the same tuning on the CNN is the next step.
 
+> **After rounds 02 and 03.** The same tuning was then run for every model (round 02). With it, **CNN large (51.52 %) is ahead of PatchVision-X (50.05 %)** by 1.43 points (p = 0.02), while PatchVision-X stays ahead of CNN small (+2.43, p = 0.0001) and the plain ViT (+8.04). Round 03 then put Mixup/CutMix back for PatchVision-X only, which lifted it to **54.82 %**, +3.31 over CNN large. So the fair summary today is: **tuned and without Mixup/CutMix, the bigger CNN wins by a little; with Mixup/CutMix, PatchVision-X wins, but the CNNs have not been given that recipe yet.** See [section 11.5](#115-what-this-means-for-vit-vs-cnn).
+
 ---
 
 ## 6. The regularization trials (ViT, one change at a time)
@@ -415,6 +448,7 @@ The fair headline comparison is still the one in [section 1](#1-the-result-in-on
 - **Test set seen.** We have looked at test results for all runs. Decisions after this point should be made on validation only.
 - **Not the proposal's plain ViT.** The proposal described a textbook ViT (6 blocks, 384 dimensions, class token). We built the stronger PatchVision-X hybrid instead; the `base` run is the nearest "plain" reference but still uses the conv tokenizer and graph attention. The deviation is documented in [`Vision_Transformer/01_strongaug_mixup_cutmix/README.md`](Vision_Transformer/01_strongaug_mixup_cutmix/README.md#differences-from-the-original-project-proposal).
 - **Unverified GvT detail.** The graph-attention parts follow our reading of an under-specified paper and were not checked line by line against it.
+- *Update (rounds 02 to 04):* the CNNs and the plain ViT have now had a regularization search (round 02), so "the CNN was not tuned" no longer holds for round 02. Still open: **one seed** for every run; the CNNs and the plain ViT have **no round 03** (Mixup/CutMix with the round 02 regularizers); rounds 03 and 04 are one run each; calibration is not corrected (PatchVision-X is strongly under-confident in round 03, ECE 18.3 %). See [section 11.7](#117-limits-of-rounds-02-to-04).
 
 ---
 
@@ -438,7 +472,29 @@ python train.py cnn_large 42
 
 # rebuild every figure and animation on this page (from the repo root)
 python assets/make_assets.py
+python assets/make_assets_rounds.py     # section 11: rounds 01 to 04, all models (figures 12 to 15, best_models_race.gif)
 ```
+
+<details>
+<summary><b>Rounds 02 to 04 (click to open)</b></summary>
+
+```powershell
+# round 02, every model: the same runs r0_reference ... r8_combined (one at a time, or run_queue.py for all;
+# each line is run from the repo root)
+cd Vision_Transformer/02_autoaug_nomix_regularization;   python train.py vit_base r8_combined 42
+cd ViT_PatchVisionX/02_autoaug_nomix_regularization;     python train.py r8_combined 42
+cd CNN_Baseline/02_autoaug_nomix_regularization;         python train.py cnn_small r8_combined 42   # and cnn_large
+
+# round 03, PatchVision-X
+cd ViT_PatchVisionX/03_autoaug_mixup_regularization;     python train.py r8_mixup_cutmix 42
+
+# round 04, PatchVision-X: DINO step 1 then the round 03 recipe (about 6.5 h on an RTX 5090)
+cd ViT_PatchVisionX/04_self_supervised_learning;         python run_round04.py
+```
+
+Each round folder has its own README with the exact commands, a live monitor and a `docs/` script that rebuilds its figures. Rounds 02 to 04 used Python 3.12 and PyTorch 2.11 (CUDA 12.8) on an RTX 5090.
+
+</details>
 
 Runs resume automatically from `last.pt` if interrupted. Model weights (`*.pt`) are not stored in Git. Software used: Python 3.11 and PyTorch 2.5.1 (CUDA 12.4) for the ViT runs; Python 3.12 and PyTorch 2.11 (CUDA 12.8) for the CNN runs.
 
@@ -450,9 +506,17 @@ patchvision-vit-cub200/
 ├── DataPreprocessing_Results/         shared: split files, normalisation, augmentation settings
 ├── patchvision_*_preprocessing.ipynb  shared: data exploration and preparation
 ├── Vision_Transformer/                the plain Vision Transformer: shared code (patchvision/) and one folder per round, each with its own README
-├── ViT_PatchVisionX/                  PatchVision-X: one folder per round (01_strongaug_mixup_cutmix: full, trials, E4), each with its own README
+├── ViT_PatchVisionX/                  PatchVision-X: one folder per round, each with its own README
+│   ├── 01_strongaug_mixup_cutmix/     round 01: full, four one-change trials, E4
+│   ├── 02_autoaug_nomix_regularization/  round 02: r0 to r8
+│   ├── 03_autoaug_mixup_regularization/  round 03: r8 + Mixup/CutMix (best, 54.82 %)
+│   ├── 04_self_supervised_learning/   round 04: DINO pretraining + round 03 recipe
+│   └── README.md                      PatchVision-X rounds compared (01 vs 02 vs 03, + 04)
+├── Vision_Transformer/                (also) 01_strongaug_mixup_cutmix/ and 02_autoaug_nomix_regularization/ for the plain ViT
 ├── CNN_Baseline/                      everything about the CNN baselines: one folder per round, each with its own README
-└── assets/                            figures, animations and tables for this page, plus make_assets.py
+│                                      (01_strongaug_mixup_cutmix/, 02_autoaug_nomix_regularization/, model summaries)
+├── Inference_Optimization/            speed study of the trained models (step 1 done), section 10
+└── assets/                            figures, animations and tables for this page, plus make_assets.py and make_assets_rounds.py
 ```
 
 ---
@@ -499,6 +563,8 @@ could not be compared. So here we again **re-measured** everything on **one mach
 > The `ovf1` to `ovf6` runs are the `full` architecture trained with different regularization (drop-path,
 > dropout, weight decay, augmentation), none of which is active at inference. They all have the same speed,
 > so "PatchVision-X" below means that architecture, with the E4 winner (`ovf5`, 53.0 %) as its weights.
+>
+> *Update:* the later PatchVision-X rounds (02, 03, 04) also use this exact architecture; only training changed. So the speed numbers here hold for the round 03 model (54.82 %) too.
 
 #### First, a sanity check: the models load correctly
 
@@ -649,6 +715,186 @@ pv-venv\Scripts\python Inference_Optimization/make_figures.py             # ever
 
 </details>
 
+---
+
+## 11. Rounds 02 to 04: tuning every model, then pushing PatchVision-X
+
+Sections 1 to 9 compare the models under **one shared, untuned recipe** (round 01), plus a tuning pass for PatchVision-X only (E4). That left two open questions: *what happens when every model gets its own tuning?* and *how far can PatchVision-X go?* Three more rounds answered them. Every run: seed 42, the same split, the same 5,794 test photos, chosen epoch decided on **validation only**, no outside photos or pretrained weights.
+
+![Every round, every model](assets/figures/12_rounds_journey.png)
+
+### 11.1 The short answer
+
+| Model | Params | Round 01 | Round 02 (tuned) | Round 03 | Round 04 | **Best** |
+|---|---|---|---|---|---|---|
+| **PatchVision-X** | 4.27 M | 47.39 % (E4 53.00 %) | 50.05 % | **54.82 %** | 45.84 % | **54.82 % (round 03)** |
+| CNN large | 11.28 M | 45.86 % | **51.52 %** | – | – | 51.52 % (round 02) |
+| CNN small | 4.22 M | 43.65 % | **47.65 %** | – | – | 47.65 % (round 02) |
+| Plain ViT | 4.31 M | 39.52 % | **42.03 %** | – | – | 42.03 % (round 02) |
+
+Test top-1, seed 42. Full table with top-5, F1, gap, ECE and epochs: [`assets/tables/rounds_final_runs.md`](assets/tables/rounds_final_runs.md).
+
+1. **PatchVision-X round 03 is the most accurate model in the project: 54.82 %.** It is +3.31 points over CNN large (p < 0.0001), +7.18 over CNN small and +12.79 over the plain ViT, with the smallest memorizing gap of any run (45.3 points).
+2. **Tuning helped every model in round 02:** plain ViT +2.50, CNN small +4.02, CNN large +5.68, PatchVision-X +2.69 over their round 01 runs (all p < 0.0001).
+3. **With every model tuned and no Mixup/CutMix (round 02), CNN large was the best** (51.52 % vs 50.05 % for PatchVision-X, p = 0.02).
+4. **Mixup/CutMix is the most important ingredient for PatchVision-X:** adding it back to round 02's recipe gave +4.75 points (round 03).
+5. **Self-supervised pretraining (DINO) on CUB alone did not work:** it collapsed and cost PatchVision-X 8.98 points (round 04).
+
+![The best runs so far](assets/figures/14_best_runs.png)
+
+<p align="center">
+  <img src="assets/animations/best_models_race.gif" width="760" alt="Race: validation accuracy of the best run of each model over 300 epochs">
+</p>
+
+*The race: validation accuracy of each model's best run over 300 epochs.*
+
+### 11.2 Round 02: every model gets its own tuning
+
+**The recipe changed for everyone** (compared with round 01):
+
+| Setting | Round 01 | **Round 02** |
+|---|---|---|
+| Augmentation | `strong` (all operations stacked) | **`auto`**: random crop + flip + one TrivialAugment operation + random erasing |
+| Mixup / CutMix | on | **off** |
+| Stopping | early stopping on validation (patience 60) | **all 300 epochs** |
+| EMA weights | on (off for the plain ViT `base`) | **on for every model** |
+| PatchVision-X extras (box loss, flip-consistency, box crop) | on | on (still PatchVision-X only) |
+
+**Then the same nine runs for every model:** r0 = the new reference; r1 to r7 = **one change at a time** (drop-path 0.2 / 0.4 / 0.5, label smoothing 0.2, weight decay 0.1 / 0.2, SAM); r8 = the changes that beat r0 on validation, combined.
+
+![Round 02, all models](assets/figures/13_round02_all_models.png)
+
+<details>
+<summary><b>Every round 02 run, test top-1 (click to open)</b></summary>
+
+| Run | The one change | Plain ViT | CNN small | PatchVision-X | CNN large |
+|---|---|---|---|---|---|
+| r0 | reference | 36.24 % | 43.75 % | 44.11 % | 46.03 % |
+| r1 | drop-path 0.2 | 37.33 % | 43.82 % | 45.72 % | 46.62 % |
+| r2 | drop-path 0.4 | 39.30 % | 42.30 % | 46.48 % | 44.62 % |
+| r3 | drop-path 0.5 | 38.97 % | 40.16 % | 47.46 % | 43.55 % |
+| r4 | label smoothing 0.2 | 36.24 % | 45.32 % | 46.25 % | 47.89 % |
+| r5 | weight decay 0.1 | 35.61 % | 45.03 % | 44.63 % | 47.89 % |
+| r6 | weight decay 0.2 | 36.90 % | 47.43 % | 44.91 % | 50.28 % |
+| r7 | SAM | 34.28 % | 43.11 % | 44.75 % | 46.82 % |
+| **r8** | **winners combined** | **42.03 %** | **47.65 %** | **50.05 %** | **51.52 %** |
+
+The winners were picked on **validation**, not on these test numbers. Each model's r8:
+
+| Model | r8 = |
+|---|---|
+| Plain ViT | drop-path 0.4 + label smoothing 0.2 + weight decay 0.2 |
+| PatchVision-X | drop-path 0.4 + label smoothing 0.2 + weight decay 0.2 (SAM left out) |
+| CNN small | drop-path 0.2 + label smoothing 0.2 + weight decay 0.2 (SAM left out) |
+| CNN large | drop-path 0.2 + label smoothing 0.2 + weight decay 0.2 + SAM |
+
+</details>
+
+**Round 02 final runs, paired on the same test photos:**
+
+| Comparison | Difference, test top-1 | Only the first right | Only the second right | p |
+|---|---|---|---|---|
+| CNN large vs PatchVision-X | **+1.43** | 656 | 573 | 0.02 |
+| PatchVision-X vs CNN small | +2.43 | 735 | 594 | 0.0001 |
+| PatchVision-X vs plain ViT | +8.04 | 749 | 283 | < 0.0001 |
+| CNN large vs CNN small | +3.87 | 558 | 334 | < 0.0001 |
+| CNN small vs plain ViT | +5.61 | 847 | 522 | < 0.0001 |
+
+* **The combination (r8) has the highest test top-1 of the nine runs for every model** (on validation, CNN large's r8 ties its best single change, r6 weight decay 0.2, at 50.50 %).
+* **The plain ViT is still last** (42.03 %), 5.6 points behind the same-size CNN: without PatchVision-X's additions a transformer loses on this little data.
+* **Removing Mixup/CutMix hurt PatchVision-X** (its r0 was 3.3 points below round 01 `full`), but **not the CNNs**.
+* Calibration got worse for the CNNs' r8 runs (ECE 14 to 16 %), mainly from label smoothing 0.2.
+
+Details: [plain ViT round 02](Vision_Transformer/02_autoaug_nomix_regularization/README.md), [PatchVision-X round 02](ViT_PatchVisionX/02_autoaug_nomix_regularization/README.md), [CNN round 02](CNN_Baseline/02_autoaug_nomix_regularization/README.md), and the round 01 vs 02 comparisons in [`Vision_Transformer/README.md`](Vision_Transformer/README.md), [`ViT_PatchVisionX/README.md`](ViT_PatchVisionX/README.md) and [`CNN_Baseline/README.md`](CNN_Baseline/README.md).
+
+### 11.3 Round 03: PatchVision-X with Mixup/CutMix back on
+
+Rounds 01 and 02 pointed two ways: Mixup/CutMix was worth about 3 points (round 01), and the round 02 regularizers were worth about 6 points without it. **Round 03 = PatchVision-X round 02 r8 with Mixup/CutMix switched back on.** One run, nothing else changed.
+
+| | Round 01 `full` | Round 01 E4 | Round 02 r8 | **Round 03** |
+|---|---|---|---|---|
+| Mixup/CutMix | on | on | off | **on** |
+| Drop-path / label smoothing / weight decay | 0.1 / 0.1 / 0.05 | 0.3 / 0.1 / 0.05 | 0.4 / 0.2 / 0.2 | **0.4 / 0.2 / 0.2** |
+| **Test top-1** | 47.39 % | 53.00 % | 50.05 % | **54.82 %** |
+| Test top-5 | 73.59 % | 78.10 % | 74.46 % | **79.24 %** |
+| Memorizing gap | 49.8 | 46.8 | 48.8 | **45.3** |
+| Attention inside the bird box | 0.66 | 0.66 | 0.68 | **0.72** |
+| Calibration error (ECE) | **5.95 %** | 10.45 % | 8.35 % | 18.33 % |
+
+* **Best PatchVision-X and best model so far**: +1.81 over E4 (427 vs 322 photos, p = 0.0001), +4.75 over round 02 r8 (606 vs 331), +7.44 over round 01 `full`.
+* **It was still improving at epoch 300** (best epoch 295). 147 minutes on the RTX 5090.
+* **It memorizes the slowest** (99 % on training photos only at epoch 245) and **looks at the bird the most**.
+* **Its confidence is the least honest:** it is 36.5 % sure on average while right 54.8 % of the time (under-confident). Temperature scaling would fix this; not applied.
+
+![PatchVision-X round 03](ViT_PatchVisionX/03_autoaug_mixup_regularization/docs/figures/pvx3_01_overview.png)
+
+Details: [round 03 README](ViT_PatchVisionX/03_autoaug_mixup_regularization/README.md) and the simple-words comparison of rounds 01 to 03 in [`ViT_PatchVisionX/README.md`](ViT_PatchVisionX/README.md).
+
+### 11.4 Round 04: self-supervised pretraining (DINO)
+
+**The question:** does it help to let PatchVision-X first study the training photos **without labels**, and only then train it on the species?
+
+* **Step 1, DINO (no labels):** each of the 5,394 training photos is cut into 6 random views (2 large, 4 small). A *student* network must give the same answer for every view as a *teacher* network (a slow average of the student). 300 epochs, 4 hours. No labels, no boxes, no validation or test photos.
+* **Step 2:** round 03's recipe **exactly**, but starting from the step-1 weights instead of random numbers. 300 epochs, 2.5 hours.
+
+| | Round 03 (random start) | Round 04 (DINO start) |
+|---|---|---|
+| **Test top-1** | **54.82 %** | 45.84 % |
+| Test top-5 | **79.24 %** | 72.42 % |
+| Memorizing gap | **45.3** | 45.5 |
+| Attention inside the bird box | 0.72 | **0.76** |
+| Training time | **2 h 27 min** | 6 h 27 min |
+
+* **It made PatchVision-X 8.98 points worse** (254 vs 773 photos, p < 0.0001). 174 of 200 species got worse.
+* **Step 1 collapsed within 20 steps:** the teacher's answer became almost flat (entropy 8.0 of a maximum 8.32) and stayed that way. A kNN check of the features (do photos of the same species get similar features?) stayed at 1 to 2.5 % for all 300 epochs, the same as random weights (1.5 %). The features ended up in about 5 of 256 directions (round 03: 166).
+* **A bad start was worse than a random start:** step 2 learned more slowly from epoch 12 on and never caught up.
+* **Likely causes (not tested one by one):** far too few photos for DINO (5,394 instead of the usual 1.28 million), a small batch (64 instead of 1,024), small views enlarged to 224 × 224 that often show only background, and settings copied from the paper without tuning.
+
+![DINO step 1](ViT_PatchVisionX/04_self_supervised_learning/docs/figures/pvx4_03_dino_pretraining.png)
+
+Details: [round 04 README](ViT_PatchVisionX/04_self_supervised_learning/README.md).
+
+### 11.5 What this means for ViT vs CNN
+
+| Setting | Winner | By how much |
+|---|---|---|
+| Round 01: same untuned recipe | **PatchVision-X** | +1.55 over CNN large (p = 0.012), +3.76 over CNN small |
+| Round 02: every model tuned, no Mixup/CutMix | **CNN large** | +1.43 over PatchVision-X (p = 0.02); PatchVision-X still +2.43 over the same-size CNN small |
+| Best of each model so far | **PatchVision-X (round 03)** | +3.31 over CNN large (p < 0.0001), +7.18 over CNN small |
+
+* **At the same size, PatchVision-X beats the CNN in every round** (round 01: +3.76, round 02: +2.43, best runs: +7.18).
+* **Against the 2.6× bigger CNN large, the answer depends on the recipe:** PatchVision-X wins with Mixup/CutMix, CNN large wins without it.
+* **Not yet like for like:** the CNNs and the plain ViT have not been trained with round 03's recipe (round 02 regularizers + Mixup/CutMix). In round 02, removing Mixup/CutMix did not hurt the CNNs, so it is not clear they would gain as much. This is the next comparison to run.
+* **A plain ViT is not enough:** it is last in every round. PatchVision-X's additions (locality block, multi-scale graph attention, training-time extras) are what make the transformer competitive.
+
+### 11.6 Every run in one picture
+
+![All runs: accuracy vs memorizing](assets/figures/15_all_runs_accuracy_vs_memorizing.png)
+
+All 48 finished runs. The best runs move up and to the left (more accurate, less memorizing), but **no run gets below a 45-point memorizing gap**: every model still learns its training photos almost by heart. With about 27 photos per species this remains the central open problem.
+
+### 11.7 Limits of rounds 02 to 04
+
+- **One seed (42) for every run.** Seeds 43 and 44 (required by the proposal) are not run. The smallest differences (CNN large vs PatchVision-X in round 02, +1.43; round 03 vs E4, +1.81) are the ones most in need of more seeds.
+- **Round 03 and round 04 are PatchVision-X only.** The other three models have no round 03 or 04.
+- **One run per round 03 / round 04 setting.** The three regularizers were changed together; DINO was tried with one setting only.
+- **PatchVision-X still gets extra training signals** (bird boxes, flip-consistency) that the CNNs do not.
+- **Calibration not corrected** in any round (temperature scaling not applied).
+- **Small validation set** (600 photos, 3 per species): one photo is 0.17 points.
+- **Test set seen** for every run; all choices were made on validation only.
+
+### 11.8 Where to read more
+
+| Folder | README |
+|---|---|
+| Plain ViT, rounds 01 and 02 | [`Vision_Transformer/README.md`](Vision_Transformer/README.md) |
+| PatchVision-X, rounds 01 to 04 compared | [`ViT_PatchVisionX/README.md`](ViT_PatchVisionX/README.md) |
+| PatchVision-X round 01 / 02 / 03 / 04 | [01](ViT_PatchVisionX/01_strongaug_mixup_cutmix/README.md) · [02](ViT_PatchVisionX/02_autoaug_nomix_regularization/README.md) · [03](ViT_PatchVisionX/03_autoaug_mixup_regularization/README.md) · [04](ViT_PatchVisionX/04_self_supervised_learning/README.md) |
+| CNN small and CNN large, rounds 01 and 02 | [`CNN_Baseline/README.md`](CNN_Baseline/README.md), [model summaries](CNN_Baseline/CNN_small_model_summary.md) |
+| Inference speed | [`Inference_Optimization/README.md`](Inference_Optimization/README.md) |
+
+Figures for this section: `python assets/make_assets_rounds.py` (writes `assets/figures/12_* … 15_*`, `assets/animations/best_models_race.gif`, `assets/tables/rounds_final_runs.md` and `assets/tables/facts_rounds.txt`).
+
 ## References
 
 1. Dosovitskiy et al. *An Image is Worth 16×16 Words: Transformers for Image Recognition at Scale.* ICLR 2021.
@@ -656,3 +902,10 @@ pv-venv\Scripts\python Inference_Optimization/make_figures.py             # ever
 3. Wah et al. *The Caltech-UCSD Birds-200-2011 Dataset.* Caltech, 2011.
 4. *Graph-based vision transformer with sparsity for training on small datasets from scratch.* Scientific Reports 15 (2025).
 5. *MSCViT: A Small-size ViT architecture with Multi-Scale Self-Attention Mechanism for Tiny Datasets.* arXiv:2501.06040 (2025).
+6. Zhang et al. *mixup: Beyond Empirical Risk Minimization.* ICLR 2018.
+7. Yun et al. *CutMix: Regularization Strategy to Train Strong Classifiers with Localizable Features.* ICCV 2019.
+8. Müller, Hutter. *TrivialAugment: Tuning-free Yet State-of-the-Art Data Augmentation.* ICCV 2021.
+9. Huang et al. *Deep Networks with Stochastic Depth.* ECCV 2016.
+10. Foret et al. *Sharpness-Aware Minimization for Efficiently Improving Generalization* (SAM). ICLR 2021.
+11. Caron et al. *Emerging Properties in Self-Supervised Vision Transformers* (DINO). ICCV 2021.
+12. Guo et al. *On Calibration of Modern Neural Networks.* ICML 2017.
