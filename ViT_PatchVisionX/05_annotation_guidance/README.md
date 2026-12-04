@@ -12,7 +12,7 @@ The annotations are used only as extra training losses. They are never an input,
 |---|---|---|---|---|
 | `g_none` | none | 16 x 16 | 42, 43 | 52.86 |
 | `g_box` | bird boxes | 16 x 16 | 42, 43 | 54.17 |
-| `g_keypoints` | part keypoints | 16 x 16 | 42, 43 | 56.13 |
+| `g_keypoints` | part keypoints | 16 x 16 | 42, 43 | 56.12 |
 | `g_both` | boxes and keypoints | 16 x 16 | 42 | 58.63 |
 | `g_box_p12` | bird boxes | 12 x 12 | 42 | 59.37 |
 | **`g_keypoints_p12`** | part keypoints | 12 x 12 | 42 | **63.12** |
@@ -27,6 +27,10 @@ The score is the protocol's decision score: the best 10-epoch rolling mean of va
 5. **Self-supervised pretraining hurt** by 11.5 points. Round 04 found the same with a different method (DINO).
 
 Single-seed results can only screen an idea. The protocol requires three seeds before a result enters the final comparison.
+
+![Validation score for each annotation setting](docs/figures/g01_annotations.png)
+
+![Validation accuracy during training](docs/figures/g02_validation_curves.png)
 
 ## The recipe, the same for every run
 
@@ -64,6 +68,8 @@ Round 01's E4 recipe: `auto` augmentation, Mixup/CutMix on, drop-path 0.3, weigh
 - **Attention on the bird:** share of attention inside the bird box on validation photos. Only the box loss trains this.
 - **Part error:** distance from each pooling query to its part, as a share of the image width, on validation photos. Lower is better.
 
+![Attention on the bird and part error for each annotation setting](docs/figures/g04_what_each_signal_teaches.png)
+
 Keypoints halve the part error and leave attention on the bird unchanged. Boxes do the opposite. The two signals teach different things, which fits `g_both` scoring highest at 16 x 16.
 
 ### How many keypoints are needed?
@@ -79,19 +85,42 @@ Keypoints halve the part error and leave attention on the bird unchanged. Boxes 
 | 10 % | 55.50 | 0.094 |
 | 100 % | 56.03 | 0.094 |
 
+![Validation score and part error for each share of keypoints](docs/figures/g03_keypoint_budget.png)
+
 On one seed, 5 % of the photos (about 270) gives the full gain. The differences between 5 %, 10 % and 100 % are within the noise of 600 validation photos.
 
 ### The two round 01 models under this protocol
 
 `base` and `full` were rerun with round 01's `strong` augmentation for the full 300 epochs: `base` 41.82 and `full` 49.82.
 
-## What is still missing
+## What is still missing, and how to finish it
 
-- **Test results.** None of these runs has been evaluated on the test set.
-- **Seeds.** The protocol asks for seeds 42, 43 and 44. Seed 44 has not been run, and `g_both`, both 12 x 12 runs and the keypoint shares have one seed.
-- **Round 03's recipe.** Drop-path 0.4, label smoothing 0.2 and weight decay 0.2 gave +1.8 test points in round 03. They have not been combined with keypoints or 12 x 12 patches.
-- **`g_none_p12` and `g_both_p12`** are defined but not run.
-- **Look-alike species metrics** need each run's `best_val_confusion.npy`. Only `g_box` and `g_box_pretrained` have it in this folder.
+Everything below needs the GPU machine. The experiments are defined and tested; none of them has been run.
+
+| Stage | What it answers | Runs left | About |
+|---|---|---|---|
+| `seeds` | Seed 44 for the four annotation settings, and seed 43 for `g_both` | 5 | 13 h |
+| `recipe` | Do round 03's regularizers (drop-path 0.4, label smoothing 0.2, weight decay 0.2) add to the annotation gains? | 4 | 10 h |
+| `cnn` | The CNN side: round 02's recipe, and bird boxes for the CNN | 11 | 9 h |
+| `patches` | `g_none_p12`, `g_both_p12`, the 12 x 12 runs with round 03's regularizers, and seeds 43 and 44 | 8 | 46 h |
+| `components` | Leave-one-out of each model component on the `g_box` recipe, three seeds | 24 | 62 h |
+| `depth` | 2, 4 and 6 blocks against 8 | 3 | 8 h |
+| `data` | 5 and 10 training photos per species, ViT and CNN, three seeds | 30 | 56 h |
+| `budget` | The keypoint shares on seeds 43 and 44 | 8 | 21 h |
+
+One command runs them in this order, skips what is finished and resumes what was interrupted:
+
+```
+python run_queue.py --list                 # what is done and what is left
+python run_queue.py                        # run every open stage
+python run_queue.py --stage seeds recipe   # or only some stages
+```
+
+Also missing:
+
+- **Test results.** No run here has been evaluated on the test set. After the final configurations are frozen and the commit is tagged, run each with `--final-test`, then `python tools/final_report.py`.
+- **The confused-pair list.** The protocol asked for it to be frozen before the first keypoint run. That did not happen. `python tools/freeze_confused_pairs.py` freezes it from the `g_box` validation runs once all three seeds have their `best_val_confusion.npy`; the deviation is in the protocol's log.
+- **Look-alike species metrics** need each run's `best_val_confusion.npy`. Only `g_box` and `g_box_pretrained`, seed 42, have it in this folder.
 - **One run crashed.** The first `g_keypoints` attempt failed at start because the loss was not on the GPU. Its log is in `results/_crashed_g_keypoints/`; the fix and the rerun are in the Git history.
 
 ## How to run
@@ -102,12 +131,27 @@ From inside this folder:
 python train.py g_keypoints 42            # trains, picks the best epoch on validation, does not read the test set
 python train.py g_keypoints_p12 42
 python pretrain.py 42                     # self-supervised pretraining, then: python train.py g_box_pretrained 42
-python train.py g_keypoints 42 --final-test   # only after the final settings are frozen (protocol, section 5)
 python watch_training.py g_keypoints 42   # live monitor in a second terminal
 python tools/compare_guidance.py g_box g_keypoints --seeds 42 43   # the protocol's decision score
 python tools/check_part_alignment.py      # draws the part points on real photos, after augmentation
+python docs/make_figures.py               # rebuilds the figures on this page and docs/facts.txt
+
+# final evaluation, only after the configurations are frozen (protocol, section 5)
+python train.py g_keypoints 42 --final-test
+python tools/final_report.py              # mean and standard deviation, paired bootstrap, Holm correction, claim rule
 ```
 
-Run names are defined in `guidance_trials()` and `patch_trials()` in [`Vision_Transformer/patchvision/config.py`](../../Vision_Transformer/patchvision/config.py). Results are written to `results/<run>/seed<seed>/`. The tests are in [`Vision_Transformer/tests`](../../Vision_Transformer/tests): from inside `Vision_Transformer/`, run `python -m pytest tests`.
+Run names are defined in [`Vision_Transformer/patchvision/config.py`](../../Vision_Transformer/patchvision/config.py):
+
+| Function | Runs |
+|---|---|
+| `guidance_trials()` | `g_none`, `g_box`, `g_keypoints`, `g_both`, `g_box_pretrained`, `g_keypoints_f<share>` |
+| `patch_trials()` | `<name>_p12` |
+| `recipe_trials()` | `<name>_r3`: round 03's regularizers |
+| `component_trials()` | `g_box-<component>` and `g_box+abspos` |
+| `depth_trials()` | `g_box_d2`, `g_box_d4`, `g_box_d6` |
+| `data_trials()` | `<name>_n5`, `<name>_n10`: training photos per species. The kept photos are repeated, so every run takes the same number of steps |
+
+Results are written to `results/<run>/seed<seed>/`. The tests are in [`Vision_Transformer/tests`](../../Vision_Transformer/tests): from inside `Vision_Transformer/`, run `python -m pytest tests`.
 
 All runs used an RTX 5090 with the packages in [`requirements-5090.txt`](../../requirements-5090.txt).

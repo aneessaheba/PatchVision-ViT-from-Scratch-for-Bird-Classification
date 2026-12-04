@@ -1,0 +1,35 @@
+g_none seed 42: score 52.83, best 53.00 at epoch 188, gap 47.8, attention on bird 0.338, part error 0.197
+g_none seed 43: score 52.88, best 53.17 at epoch 202, gap 45.8, attention on bird 0.345, part error 0.210
+g_box seed 42: score 53.47, best 53.67 at epoch 242, gap 46.0, attention on bird 0.678, part error 0.200
+g_box seed 43: score 54.87, best 55.17 at epoch 242, gap 45.2, attention on bird 0.682, part error 0.208
+g_keypoints seed 42: score 56.03, best 56.33 at epoch 193, gap 43.8, attention on bird 0.342, part error 0.094
+g_keypoints seed 43: score 56.22, best 56.33 at epoch 273, gap 43.5, attention on bird 0.332, part error 0.091
+g_both seed 42: score 58.63, best 58.83 at epoch 285, gap 40.5, attention on bird 0.649, part error 0.090
+g_box_p12 seed 42: score 59.37, best 59.67 at epoch 226, gap 40.3, attention on bird 0.697, part error 0.210
+g_keypoints_p12 seed 42: score 63.12, best 63.33 at epoch 176, gap 36.8, attention on bird 0.338, part error 0.088
+g_box_pretrained seed 42: score 41.97, best 42.50 at epoch 202, gap 57.8, attention on bird 0.586, part error 0.237
+g_keypoints_f0.005 seed 42: score 53.43, best 53.67 at epoch 247, gap 47.2, attention on bird 0.339, part error 0.125
+g_keypoints_f0.01 seed 42: score 53.27, best 53.83 at epoch 226, gap 46.5, attention on bird 0.344, part error 0.117
+g_keypoints_f0.05 seed 42: score 56.75, best 57.17 at epoch 251, gap 43.0, attention on bird 0.343, part error 0.095
+g_keypoints_f0.1 seed 42: score 55.50, best 55.83 at epoch 209, gap 44.2, attention on bird 0.342, part error 0.094
+base seed 42: score 41.82, best 43.17 at epoch 215, gap 56.8, attention on bird 0.346, part error nan
+full seed 42: score 49.82, best 50.50 at epoch 126, gap 47.3, attention on bird 0.627, part error nan
+base: mean score 41.82 over 1 seed(s)
+full: mean score 49.82 over 1 seed(s)
+g_both: mean score 58.63 over 1 seed(s)
+g_box: mean score 54.17 over 2 seed(s)
+g_box_p12: mean score 59.37 over 1 seed(s)
+g_box_pretrained: mean score 41.97 over 1 seed(s)
+g_keypoints: mean score 56.12 over 2 seed(s)
+g_keypoints_f0.005: mean score 53.43 over 1 seed(s)
+g_keypoints_f0.01: mean score 53.27 over 1 seed(s)
+g_keypoints_f0.05: mean score 56.75 over 1 seed(s)
+g_keypoints_f0.1: mean score 55.50 over 1 seed(s)
+g_keypoints_p12: mean score 63.12 over 1 seed(s)
+g_none: mean score 52.86 over 2 seed(s)
+g_keypoints minus g_box: +1.96 on seeds [42, 43]
+g_box minus g_none: +1.31 on seeds [42, 43]
+g_both minus g_keypoints: +2.60 on seeds [42]
+g_box_p12 minus g_box: +5.90 on seeds [42]
+g_keypoints_p12 minus g_keypoints: +7.08 on seeds [42]
+g_box_pretrained minus g_box: -11.50 on seeds [42]

@@ -918,7 +918,7 @@ Rounds 01 to 04 changed the training recipe. Round 05 keeps one recipe (round 01
 |---|---|---|---|---|
 | `g_none` | none | 16 x 16 | 2 | 52.86 |
 | `g_box` | bird boxes | 16 x 16 | 2 | 54.17 |
-| `g_keypoints` | part keypoints | 16 x 16 | 2 | 56.13 |
+| `g_keypoints` | part keypoints | 16 x 16 | 2 | 56.12 |
 | `g_both` | boxes and keypoints | 16 x 16 | 1 | 58.63 |
 | `g_box_p12` | bird boxes | 12 x 12 | 1 | 59.37 |
 | **`g_keypoints_p12`** | part keypoints | 12 x 12 | 1 | **63.12** |

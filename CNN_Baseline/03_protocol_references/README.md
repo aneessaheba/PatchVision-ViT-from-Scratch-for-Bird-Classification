@@ -26,6 +26,11 @@ The `cnn/` package here is round 01's, with these additions:
 - `--final-test`: the test set is read only when asked.
 - `cnn/transformers.py`: the textbook ViT and PVTv2-B0.
 - Stochastic depth and dropout options for the CNN, and the tuning runs `cnn_small_<trial>`.
+- `cnn_small_r2`: round 02's CNN small recipe under this protocol.
+- `<name>_guided`: bird boxes during training only, as in the ViT's `g_box`. The box-guided crop is turned on, and the box-attention loss is applied to the class activation map of the last feature map.
+- `<name>_n5` and `<name>_n10`: 5 or 10 training photos per species.
+
+The last three groups are defined and tested but not run yet. [`run_queue.py`](../../ViT_PatchVisionX/05_annotation_guidance/run_queue.py) in the ViT folder runs them (stages `cnn` and `data`).
 
 Round 02 has its own copy of the CNN code and already covers the CNN regularization search, so only `dp0.3_auto` was run here.
 
