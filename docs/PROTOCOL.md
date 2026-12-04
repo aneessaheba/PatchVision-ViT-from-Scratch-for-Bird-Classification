@@ -2,6 +2,8 @@
 
 **Status: approved November 6, 2026.** Any change from here on goes in the deviation log with its date and reason.
 
+**Closed December 3, 2026, before the final evaluation.** The runs made under this protocol are validation results only. See the last entry of the deviation log.
+
 ## 1. Question
 
 How much do training-only annotations (boxes and part keypoints) help a small Vision Transformer trained from scratch on CUB-200-2011, and how much of its lead over a matched CNN comes from guidance and not from architecture?
@@ -103,3 +105,4 @@ Three seeds give limited power, so every comparison reports the per-seed differe
 | Dec 3, 2026 | CNN guidance for P4 is defined: the box-guided crop, plus the ViT's box-attention loss applied to the class activation map of the CNN's last feature map, with the same weight (0.1) | A CNN has no attention map; the class activation map is its closest counterpart. Defined before any guided CNN run | None yet |
 | Dec 3, 2026 | The data-size sweep uses 5 and 10 training images per species, drawn with the run's seed, and repeats them so every run takes the same number of steps | Fewer images would otherwise also mean fewer updates. Defined before any sweep run | None yet |
 | Dec 3, 2026 | Added one-seed screening runs that combine each annotation setting with round 03's regularizers (`<name>_r3`), and `cnn_small_r2` for round 02's CNN recipe | Rounds 02 and 03 found those recipes on validation, outside this protocol. The standard adoption rule applies | None yet |
+| Dec 3, 2026 | The project closed with the runs already made. The final evaluation in section 5 was not done, seed 44 was not run, and the open experiments stay defined in `run_queue.py` | No more GPU time | No comparison in section 6 was tested, so the protocol supports no claim. Every result from these runs is a validation result and is reported as descriptive |

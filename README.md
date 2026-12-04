@@ -1,24 +1,25 @@
 # PatchVision: a Vision Transformer vs a CNN, both trained from scratch on 200 bird species
 
-![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![classes](https://img.shields.io/badge/classes-200-lightgrey) ![training](https://img.shields.io/badge/pretrained%20weights-none-red) ![rounds](https://img.shields.io/badge/rounds-01%20to%2004-blue) ![runs](https://img.shields.io/badge/finished%20runs-48-brightgreen) ![best](https://img.shields.io/badge/best%20test%20top--1-54.82%25%20(PatchVision--X%20round%2003)-brightgreen)
+![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![classes](https://img.shields.io/badge/classes-200-lightgrey) ![training](https://img.shields.io/badge/pretrained%20weights-none-red) ![rounds](https://img.shields.io/badge/rounds-01%20to%2005-blue) ![runs](https://img.shields.io/badge/finished%20runs-48-brightgreen) ![best](https://img.shields.io/badge/best%20test%20top--1-54.82%25%20(PatchVision--X%20round%2003)-brightgreen)
 
 **The question.** With only about 27 training photos per species, can a Vision Transformer learned from scratch keep up with a CNN? We built a small hybrid Vision Transformer (**PatchVision-X**), a matched **CNN baseline**, trained both under the same recipe, and compared them on the same 5,794 unseen test photos.
 
-> **Latest status (all rounds, 48 finished runs).** Sections 1 to 9 below are the **round 01** study (all models, same untuned recipe) and its E4 follow-up; they are kept as they were, with short *Update* notes. After that, four more training rounds were run. The full story is in **[section 11](#11-rounds-02-to-04-tuning-every-model-then-pushing-patchvision-x)**. In short:
+> **Final status.** The project is finished with the runs listed here. Sections 1 to 9 are the **round 01** study and its E4 follow-up, kept as they were with short *Update* notes. [Section 11](#11-rounds-02-to-04-tuning-every-model-then-pushing-patchvision-x) covers rounds 02 to 04, [section 12](#12-round-05-which-training-only-annotations-help) covers round 05, and **[section 13](#13-final-summary) is the final summary**. In short:
 >
-> | | Plain ViT | PatchVision-X | CNN small | CNN large |
+> | Test top-1 | Plain ViT | PatchVision-X | CNN small | CNN large |
 > |---|---|---|---|---|
 > | Round 01 (same untuned recipe) | 39.52 % | 47.39 % (E4: 53.00 %) | 43.65 % | 45.86 % |
 > | Round 02 (each model tuned, no Mixup/CutMix) | 42.03 % | 50.05 % | 47.65 % | **51.52 %** |
 > | Round 03 (round 02 + Mixup/CutMix back on, PatchVision-X only) | – | **54.82 %** | – | – |
 > | Round 04 (self-supervised DINO pretraining first, PatchVision-X only) | – | 45.84 % (worse) | – | – |
 >
-> * **PatchVision-X round 03 (54.82 %) is the best model in the project**, +3.31 points over the best CNN (CNN large round 02, 2.6× bigger; p < 0.0001).
-> * **But in round 02, with every model tuned and no Mixup/CutMix, CNN large was ahead of PatchVision-X** (51.52 % vs 50.05 %, p = 0.02). PatchVision-X needs Mixup/CutMix; the CNNs have not been tried with round 03's recipe yet.
-> * **Self-supervised pretraining (DINO) on CUB alone did not work**: it collapsed and made PatchVision-X 9 points worse.
-> * **Every model still memorizes**: about 99 % right on training photos, a 45 to 63 point gap to new photos.
+> * **PatchVision-X round 03 (54.82 %) is the best model with a test result**, +3.31 points over the best CNN (CNN large round 02, 2.6× bigger; p < 0.0001).
+> * **But in round 02, with every model tuned and no Mixup/CutMix, CNN large was ahead of PatchVision-X** (51.52 % vs 50.05 %, p = 0.02). PatchVision-X needs Mixup/CutMix; the CNNs were not tried with round 03's recipe.
+> * **Round 05, on validation only:** part keypoints used as a training-only signal help more than bird boxes, and 12 x 12 patches help most. The best run reaches 63.3 % validation top-1 against 54.0 % for round 03, on one seed and without a test result.
+> * **Self-supervised pretraining on CUB alone did not work**, with either of two methods (DINO in round 04, instance discrimination in round 05).
+> * **Every model still memorizes**: about 99 % right on training photos, a 37 to 63 point gap to new photos.
 
-> **Jump to:** [Result in one minute](#1-the-result-in-one-minute) · [The two models](#3-the-two-models-side-by-side) · [Results](#4-results) · [Winner and why](#5-the-winner-and-why) · [E4 study](#7-e4-the-regularization-study) · [Limits](#8-limits-of-this-study) · [Reproduce](#9-how-to-reproduce) · [Inference optimization](#10-inference-optimization-making-patchvision-x-fast) · **[Rounds 02 to 04 (latest)](#11-rounds-02-to-04-tuning-every-model-then-pushing-patchvision-x)**
+> **Jump to:** [Result in one minute](#1-the-result-in-one-minute) · [The two models](#3-the-two-models-side-by-side) · [Results](#4-results) · [Winner and why](#5-the-winner-and-why) · [E4 study](#7-e4-the-regularization-study) · [Limits](#8-limits-of-this-study) · [Reproduce](#9-how-to-reproduce) · [Inference optimization](#10-inference-optimization-making-patchvision-x-fast) · **[Rounds 02 to 04 (latest)](#11-rounds-02-to-04-tuning-every-model-then-pushing-patchvision-x)** · [Round 05](#12-round-05-which-training-only-annotations-help) · **[Final summary](#13-final-summary)**
 
 ---
 
@@ -930,9 +931,64 @@ The score is the best 10-epoch rolling mean of validation top-1, averaged over t
 - **Self-supervised pretraining hurt here too** (41.97 against 53.47). Round 04 found the same with DINO, so two different methods agree.
 - **Reference models** under the same rules: CNN small 45.05, CNN large 45.85, PVTv2-B0 40.18, textbook ViT 14.73.
 
-**Still open:** no test results for round 05, seed 44 not run, and round 03's stronger regularizers not yet combined with keypoints or 12 x 12 patches.
+**Limits:** round 05 has no test results, at most two seeds per run, and does not use round 03's stronger regularizers. See [section 13](#13-final-summary).
 
 Details: [`ViT_PatchVisionX/05_annotation_guidance`](ViT_PatchVisionX/05_annotation_guidance/README.md) and [`CNN_Baseline/03_protocol_references`](CNN_Baseline/03_protocol_references/README.md). The background reading is in [`docs/LITERATURE_NOTES.md`](docs/LITERATURE_NOTES.md) and [`docs/GVT_COMPARISON.md`](docs/GVT_COMPARISON.md).
+
+---
+
+## 13. Final summary
+
+The project ends here, with the runs above. This section says what they show together and what they do not.
+
+### Every final run on one scale
+
+Rounds 01 to 04 report test accuracy. Round 05 reports validation accuracy only. The one measure every run has is its best validation top-1 on the same 600 photos:
+
+![Every final run on one scale](assets/figures/16_all_final_runs_validation.png)
+
+| Run | Best validation top-1 | Test top-1 | Seeds |
+|---|---|---|---|
+| Plain ViT, tuned (round 02) | 43.00 % | 42.03 % | 1 |
+| CNN small, tuned (round 02) | 48.67 % | 47.65 % | 1 |
+| CNN large, tuned (round 02) | 50.50 % | 51.52 % | 1 |
+| PatchVision-X, first recipe (round 01) | 48.50 % | 47.39 % | 1 |
+| PatchVision-X, E4 recipe (round 01) | 53.33 % | 53.00 % | 1 |
+| PatchVision-X, best recipe (round 03) | 54.00 % | **54.82 %** | 1 |
+| PatchVision-X after DINO pretraining (round 04) | 47.83 % | 45.84 % | 1 |
+| PVTv2-B0, untuned (CNN round 03) | 40.33 % | not evaluated | 1 |
+| PatchVision-X, no annotations (round 05) | 53.08 % | not evaluated | 2 |
+| PatchVision-X, bird boxes (round 05) | 54.42 % | not evaluated | 2 |
+| PatchVision-X, part keypoints (round 05) | 56.33 % | not evaluated | 2 |
+| PatchVision-X, boxes and keypoints (round 05) | 58.83 % | not evaluated | 1 |
+| PatchVision-X, boxes, 12 x 12 patches (round 05) | 59.67 % | not evaluated | 1 |
+| PatchVision-X, keypoints, 12 x 12 patches (round 05) | **63.33 %** | not evaluated | 1 |
+
+For the runs in this table that have both, validation and test accuracy are within 2 points of each other, so validation is a reasonable guide. It is still only 3 photos per species, and each value has a standard error of about 2 points.
+
+### What the project shows
+
+1. **A small Vision Transformer can beat a CNN from scratch on 27 photos per species, with the right recipe.** PatchVision-X (4.27 M parameters) reaches 54.82 % test top-1, against 47.65 % for the CNN of the same size and 51.52 % for a CNN 2.6 times larger.
+2. **The recipe matters as much as the model.** The same PatchVision-X goes from 47.39 % to 54.82 % with better regularization and augmentation. Without Mixup/CutMix it falls behind the large CNN.
+3. **Training-only annotations add to that.** On validation, part keypoints add about 3 points over no annotations and about 2 over bird boxes, in both seeds. Boxes and keypoints together add about 6 on one seed. Nothing extra is needed at test time.
+4. **Finer patches are the largest single gain found**: about 6 to 7 validation points on one seed, at 2.2 times the training time.
+5. **Self-supervised pretraining on 5,394 photos hurt**, with two different methods, by 9 test points and by about 11 validation points.
+6. **Memorizing is not solved.** Every model is about 99 % right on its training photos. The best run still has a gap of 37 points.
+
+### Limits
+
+- **Round 05 was not evaluated on the test set.** Its protocol holds the test set back until the final configurations are frozen with three seeds each, and the project ended before that. Its results are validation results, and none is a claim under the protocol's rule.
+- **Seeds.** Rounds 01 to 04 use one seed. Round 05 uses two seeds for its three main runs and one for the rest.
+- **Rounds 02 to 04 looked at test results for every run**, including the tuning runs, although each choice was made on validation.
+- **The two lines of work do not share a recipe.** Round 05 is built on round 01's E4 recipe and round 03 improved on it, so the two gains have not been combined.
+- **The CNN comparison is not complete.** The CNNs did not get round 03's recipe, and the guided CNN was not run.
+- Earlier limits still hold: [section 8](#8-limits-of-this-study) and [section 11.7](#117-limits-of-rounds-02-to-04).
+
+### What a follow-up would run
+
+The experiments are already defined and tested, and one command runs them in order of importance on a GPU: [`ViT_PatchVisionX/05_annotation_guidance/run_queue.py`](ViT_PatchVisionX/05_annotation_guidance/run_queue.py). The first two stages (about 23 GPU hours) add the third seed and combine round 03's recipe with keypoints. After that, [`tools/final_report.py`](ViT_PatchVisionX/05_annotation_guidance/tools/final_report.py) produces the test comparison with its statistics.
+
+Rebuild the figure and table in this section with `python assets/make_assets_final.py`.
 
 ---
 

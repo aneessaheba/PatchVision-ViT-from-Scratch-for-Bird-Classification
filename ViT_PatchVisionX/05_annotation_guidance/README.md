@@ -26,7 +26,7 @@ The score is the protocol's decision score: the best 10-epoch rolling mean of va
 4. **12 x 12 patches are the largest gain:** 5.9 points with boxes and 7.1 with keypoints, on one seed. Each run takes 5.8 hours against 2.6.
 5. **Self-supervised pretraining hurt** by 11.5 points. Round 04 found the same with a different method (DINO).
 
-Single-seed results can only screen an idea. The protocol requires three seeds before a result enters the final comparison.
+Single-seed results can only screen an idea. The protocol requires three seeds and a test evaluation before a result counts as a claim, and the project ended before either, so these are descriptive results.
 
 ![Validation score for each annotation setting](docs/figures/g01_annotations.png)
 
@@ -93,9 +93,9 @@ On one seed, 5 % of the photos (about 270) gives the full gain. The differences 
 
 `base` and `full` were rerun with round 01's `strong` augmentation for the full 300 epochs: `base` 41.82 and `full` 49.82.
 
-## What is still missing, and how to finish it
+## Limits, and what a follow-up would run
 
-Everything below needs the GPU machine. The experiments are defined and tested; none of them has been run.
+The project ended with the runs above. The experiments below are defined and tested, and none of them has been run.
 
 | Stage | What it answers | Runs left | About |
 |---|---|---|---|
@@ -116,9 +116,9 @@ python run_queue.py                        # run every open stage
 python run_queue.py --stage seeds recipe   # or only some stages
 ```
 
-Also missing:
+Not done:
 
-- **Test results.** No run here has been evaluated on the test set. After the final configurations are frozen and the commit is tagged, run each with `--final-test`, then `python tools/final_report.py`.
+- **Test results.** No run here has been evaluated on the test set, so every number on this page is a validation result. A follow-up would freeze the final configurations, tag the commit, run each with `--final-test`, then run `python tools/final_report.py`.
 - **The confused-pair list.** The protocol asked for it to be frozen before the first keypoint run. That did not happen. `python tools/freeze_confused_pairs.py` freezes it from the `g_box` validation runs once all three seeds have their `best_val_confusion.npy`; the deviation is in the protocol's log.
 - **Look-alike species metrics** need each run's `best_val_confusion.npy`. Only `g_box` and `g_box_pretrained`, seed 42, have it in this folder.
 - **One run crashed.** The first `g_keypoints` attempt failed at start because the loss was not on the GPU. Its log is in `results/_crashed_g_keypoints/`; the fix and the rerun are in the Git history.

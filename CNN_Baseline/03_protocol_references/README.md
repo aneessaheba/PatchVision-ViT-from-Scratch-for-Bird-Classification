@@ -30,7 +30,7 @@ The `cnn/` package here is round 01's, with these additions:
 - `<name>_guided`: bird boxes during training only, as in the ViT's `g_box`. The box-guided crop is turned on, and the box-attention loss is applied to the class activation map of the last feature map.
 - `<name>_n5` and `<name>_n10`: 5 or 10 training photos per species.
 
-The last three groups are defined and tested but not run yet. [`run_queue.py`](../../ViT_PatchVisionX/05_annotation_guidance/run_queue.py) in the ViT folder runs them (stages `cnn` and `data`).
+The last three groups are defined and tested but were not run before the project ended. [`run_queue.py`](../../ViT_PatchVisionX/05_annotation_guidance/run_queue.py) in the ViT folder runs them (stages `cnn` and `data`).
 
 Round 02 has its own copy of the CNN code and already covers the CNN regularization search, so only `dp0.3_auto` was run here.
 
