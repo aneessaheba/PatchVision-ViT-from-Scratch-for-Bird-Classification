@@ -1,0 +1,16 @@
+step Plain ViT: round 01 → 02: +2.50 641/496 p 1.9e-05
+step CNN small: round 01 → 02: +4.02 655/422 p 1.3e-12
+step CNN large: round 01 → 02: +5.68 651/322 p 2.5e-26
+step PatchVision-X: round 01 `full` → 02 r8: +2.69 592/436 p 1.3e-06
+step PatchVision-X: round 02 r8 → 03: +4.75 606/331 p 1.9e-19
+step PatchVision-X: round 03 → 04 (DINO): -8.96 254/773 p 1.9e-61
+round02 vit test: r0 36.24, r1 37.33, r2 39.30, r3 38.97, r4 36.24, r5 35.61, r6 36.90, r7 34.28, r8 42.03
+round02 cs test: r0 43.75, r1 43.82, r2 42.30, r3 40.16, r4 45.32, r5 45.03, r6 47.43, r7 43.11, r8 47.65
+round02 pvx test: r0 44.11, r1 45.72, r2 46.48, r3 47.46, r4 46.25, r5 44.63, r6 44.91, r7 44.75, r8 50.05
+round02 cl test: r0 46.03, r1 46.62, r2 44.62, r3 43.55, r4 47.89, r5 47.89, r6 50.28, r7 46.82, r8 51.52
+round02 r8 pvx vs cl: -1.43 573/656 p 1.9e-02
+round02 r8 pvx vs cs: +2.43 735/594 p 1.2e-04
+round02 r8 pvx vs vit: +8.04 749/283 p 3.7e-49
+round02 r8 cl vs cs: +3.87 558/334 p 6.1e-14
+round02 r8 cs vs vit: +5.61 847/522 p 1.4e-18
+scatter runs: 48

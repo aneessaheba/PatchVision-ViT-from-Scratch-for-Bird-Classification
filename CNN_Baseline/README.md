@@ -1,286 +1,199 @@
-# CNN baselines: compact ResNets trained from scratch on 200 bird species
+# CNN baselines: round 01 vs round 02
 
-![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![pretrained](https://img.shields.io/badge/pretrained%20weights-none-red) ![models](https://img.shields.io/badge/models-2%20CNNs-orange) ![status](https://img.shields.io/badge/seeds-1%20of%203-yellow)
+![task](https://img.shields.io/badge/task-fine--grained%20classification-blue) ![dataset](https://img.shields.io/badge/dataset-CUB--200--2011-green) ![pretrained](https://img.shields.io/badge/pretrained%20weights-none-red) ![models](https://img.shields.io/badge/models-2%20CNNs-orange) ![rounds](https://img.shields.io/badge/rounds-2%20done-green) ![seeds](https://img.shields.io/badge/seeds-1%20of%203-yellow)
 
-This folder is the **CNN side** of the PatchVision study. It trains two ResNet-style CNNs **from scratch** on 5,394 photos (about 27 per species) and measures them exactly like the Vision Transformer in [`../ViT_PatchVisionX`](../ViT_PatchVisionX), so the two architectures can be compared fairly. The side-by-side comparison and the overall winner are in the [top-level README](../README.md); this page documents the CNNs themselves.
+The CNN side of the PatchVision study: two compact ResNets trained **from scratch** on CUB-200-2011 (5,394 training photos, about 27 per species). Each experiment round has its own folder with its own detailed README. **This page compares the two rounds**: what changed in the training recipe, what it did to accuracy, memorizing and confidence, and where the gain came from.
 
-> **Jump to:** [Result in one minute](#1-the-result-in-one-minute) · [The models](#2-the-two-models) · [Training recipe](#3-how-they-were-trained) · [Learning](#4-how-training-went) · [Results](#5-results-in-detail) · [Against the ViT](#6-against-the-vision-transformer) · [Limits](#7-limits) · [Run it](#8-run-it-yourself)
+| Folder | Training recipe | Result (test top-1) |
+|---|---|---|
+| [`01_strongaug_mixup_cutmix/`](01_strongaug_mixup_cutmix) | `strong` augmentation (all operations stacked) + Mixup/CutMix, label smoothing 0.1, weight decay 0.05, early stopping. The recipe of the original ViT-vs-CNN comparison. | CNN small 43.65 %, CNN large 45.86 % |
+| [`02_autoaug_nomix_regularization/`](02_autoaug_nomix_regularization) | `auto` augmentation (one TrivialAugment operation), **no Mixup/CutMix**, 300 epochs, then a one-change-at-a-time search (drop-path, label smoothing, weight decay, SAM) and the winners combined (r8) | CNN small **47.65 %**, CNN large **51.52 %** |
+| [`03_protocol_references/`](03_protocol_references) | Reference models for the annotation study ([PatchVision-X round 05](../ViT_PatchVisionX/05_annotation_guidance)): both CNNs for 300 epochs, CNN small with the ViT's recipe, PVTv2-B0 and a textbook ViT. Validation only, under [`docs/PROTOCOL.md`](../docs/PROTOCOL.md). | not tested yet; validation: CNN small 45.05 %, CNN large 45.85 % |
+
+Model details: [`CNN_small_model_summary.md`](CNN_small_model_summary.md) · [`CNN_large_model_summary.md`](CNN_large_model_summary.md). Shared data (`CUB_200_2011/`, `DataPreprocessing_Results/`) is read from the repository root.
+
+> **Jump to:** [Result in one minute](#1-the-result-in-one-minute) · [The two recipes](#2-the-two-recipes) · [Where the gain came from](#3-where-the-gain-came-from) · [Training](#4-how-training-went) · [Results in detail](#5-results-in-detail) · [Takeaways](#6-what-we-learned) · [Limits](#7-limits) · [Reproduce](#8-reproduce-the-figures)
 
 ---
 
 ## 1. The result in one minute
 
-<table>
-<tr>
-<td width="58%">
+| | CNN small: round 01 | CNN small: **round 02** | CNN large: round 01 | CNN large: **round 02** |
+|---|---|---|---|---|
+| Test top-1 | 43.65 % | **47.65 %** | 45.86 % | **51.52 %** |
+| Test top-5 | 69.02 % | **74.63 %** | 71.16 % | **76.46 %** |
+| Test macro-F1 | 43.54 % | **47.46 %** | 45.79 % | **51.53 %** |
+| Memorizing gap | 54.7 pts | **51.5 pts** | 53.3 pts | **50.2 pts** |
+| Calibration error (ECE) | **7.07 %** | 14.27 % | **8.56 %** | 16.39 % |
+| Change in top-1 | | **+4.02** (p ≈ 1e-12) | | **+5.68** (p ≈ 1e-26) |
 
-| Model | Params | GFLOPs | **Top-1** | Top-5 | Macro-F1 |
-|---|---|---|---|---|---|
-| **CNN small** | 4.22 M | 1.40 | **43.65 %** | 69.02 % | 43.54 % |
-| **CNN large** | 11.28 M | 3.63 | **45.86 %** | 71.16 % | 45.79 % |
-| *PatchVision-X (ViT), reference* | *4.27 M* | *1.55* | *47.39 %* | *73.59 %* | *47.05 %* |
+One seed (42), the same 5,794 unseen test photos, sampling noise about ±1.3 points. p = exact paired (McNemar) test on the same photos. Round 02 = each model's final run (r8, best on validation).
 
-One seed (42), 5,794 unseen test photos, sampling noise about ±1.3 points.
+**In short:**
 
-</td>
-<td>
+1. **Both CNNs got clearly better**: +4.0 (small) and +5.7 (large) test points, on top-1, top-5 and macro-F1 alike.
+2. **The gain came from weight decay, not from the augmentation change.** Switching to `auto` augmentation and dropping Mixup/CutMix alone changed accuracy by +0.1 to +0.2 points (not significant). Weight decay 0.05 → 0.2 then gave +3.7 / +4.3.
+3. **The larger model gains more**: its lead over CNN small grew from 2.2 to 3.9 points.
+4. **Memorizing went down only a little** (about 3 points). Both models still get about 100 % of their training photos right.
+5. **The price is confidence**: round 02 models are under-confident (ECE doubled).
 
-1. **CNN large is the better CNN**, by 2.2 points over CNN small (statistically significant on the test photos), at 2.7× the parameters and 2.6× the compute.
-2. **Both CNNs memorize the training photos**: about 100 % on them, 44 to 47 % on new ones, a gap of 53 to 55 points.
-3. **The ViT with its extras is ahead** of both CNNs; see [section 6](#6-against-the-vision-transformer) for how far, and the caveats.
+![Round 01 vs round 02](docs/figures/x01_round01_vs_round02.png)
 
-</td>
-</tr>
-</table>
-
-![Results bars](docs/figures/c01_results_bars.png)
-
-*The dashed line marks the Vision Transformer (PatchVision-X) so you can see where the CNNs sit relative to it.*
+*Hatched = round 01, solid = round 02. Higher is better for the first three panels, lower for the last two.*
 
 ---
 
-## 2. The two models
+## 2. The two recipes
 
-| | `cnn_small` | `cnn_large` |
-|---|---|---|
-| Purpose | **Matched** to PatchVision-X's size (4.27 M): the fair comparison | ResNet-18 layout: *what does extra CNN capacity buy?* |
-| Stage widths (channels) | 39, 78, 156, 312 | 64, 128, 256, 512 |
-| Blocks per stage | 2, 2, 2, 2 | 2, 2, 2, 2 |
-| Parameters | **4.217 M** | **11.279 M** |
-| Compute per photo | 1.40 GFLOPs | 3.63 GFLOPs |
-| Pretrained weights | none | none |
+The two models (widths, blocks, parameters), the data split, the optimizer (AdamW, lr 5e-4, 10 warm-up epochs + cosine), batch size 64, EMA weights and bf16 are **identical** in both rounds. Only the training recipe changed:
 
-Both share the same design: a 7×7 stem with max-pooling, four stages of two residual blocks (3×3 convolutions with BatchNorm and ReLU, plus a shortcut), global average pooling, and a 200-way linear layer. Written from scratch in [`cnn/model.py`](cnn/model.py).
+| Setting | Round 01 | Round 02 (final r8) | Why it was changed |
+|---|---|---|---|
+| Augmentation | `strong`: random crop + flip + rotate/shift/zoom + colour change + random erase, **all stacked on every photo** | `auto`: random crop + flip + **one** random TrivialAugment operation + random erase | lighter, more varied changes per photo |
+| Mixup / CutMix | on, every batch (50/50) | **off**, photos are never mixed | test whether mixing helps a CNN at this data size |
+| Label smoothing | 0.1 | **0.2** | won on validation (r4) |
+| Weight decay | 0.05 (the ViT's value) | **0.2** | won on validation (r6), the biggest single gain |
+| Drop-path (stochastic depth) | none | **0.2** | won on validation (r1) |
+| SAM optimizer | no | CNN small: no · **CNN large: yes** | passed the validation bar only for CNN large (r7) |
+| Stopping | early stopping, patience 60 (stopped at 223 / 200 epochs) | **all 300 epochs** | every run gets the same budget |
+| Runs | 1 per model | 9 per model (r0 base, r1–r7 one change each, r8 winners combined) | find what helps, one change at a time |
 
-![Architecture](docs/figures/c02_architecture.png)
+How the round 02 search worked, and every run's numbers, are in the [round 02 README](02_autoaug_nomix_regularization/README.md). A step-by-step description of the round 01 augmentation is in the [round 01 README](01_strongaug_mixup_cutmix/README.md#3-how-they-were-trained).
 
-<details>
-<summary><b>The same thing as a flowchart (click to open)</b></summary>
+### What the model actually sees
 
-```mermaid
-flowchart LR
-    P["Photo<br/>224x224x3"] --> S["Stem<br/>7x7 conv /2 + max-pool<br/>56x56"]
-    S --> A["Stage 1<br/>2 residual blocks<br/>56x56"]
-    A --> B["Stage 2<br/>2 residual blocks<br/>28x28"]
-    B --> C["Stage 3<br/>2 residual blocks<br/>14x14"]
-    C --> D["Stage 4<br/>2 residual blocks<br/>7x7"]
-    D --> G["Global<br/>average pool"]
-    G --> H["Linear<br/>200 species"]
-```
+![Training photos in each round](docs/figures/x02_training_photos.png)
 
-Each residual block: `3x3 conv → BatchNorm → ReLU → 3x3 conv → BatchNorm`, then **add the block's input** and apply ReLU. The last BatchNorm of every block starts at zero, so each block begins as an identity, a standard trick that makes early training stable.
-
-</details>
-
-### Where the parameters are
-
-![Parameters by stage](docs/figures/c03_params_by_stage.png)
-
-In `cnn_small`, **92 %** of the weights sit in the last two stages (stage 3: 0.78 M, stage 4: 3.12 M); the stem and first stage together have under 0.1 M. That is why widening the late stages is what makes `cnn_large` so much bigger.
+*The same Painted Bunting photo through each round's real training code. Round 01 stacks every operation on every photo and then mixes it with another photo in the batch: the model is asked to answer "10 % bunting, 90 % jay" or "69 % bunting, 31 % jay". Round 02 changes one thing at a time and never mixes, so every photo keeps one clear label. In both rounds the model sees only the changed version, never the plain original, during training.*
 
 ---
 
-## 3. How they were trained
+## 3. Where the gain came from
 
-The recipe is deliberately the same as the ViT's `full` run, so differences in the results come from the architecture, not from the training.
+Going from round 01 to round 02 changed several things at once. The round 02 runs let us take them apart, one step at a time, on the same test photos:
 
-| Setting | Value |
-|---|---|
-| Data | the shared split in [`../DataPreprocessing_Results`](../DataPreprocessing_Results): 5,394 train / 600 validation / 5,794 test |
-| Augmentation | `strong` tier (random crop, flip, rotate, colour jitter, random erase) + mixup / CutMix |
-| Loss | cross-entropy with label smoothing 0.1 |
-| Optimizer | AdamW, learning rate 5e-4, weight decay 0.05, gradient clipping 1.0 |
-| Schedule | 10 warm-up epochs, then cosine decay to 1e-6; batch 64; up to 300 epochs; bf16 |
-| EMA weights | on (decay 0.999); the averaged weights are the ones evaluated |
-| Stopping | early stopping on **validation** (patience 60); best epoch chosen on validation only |
-| Test set | read once, at the end, with the chosen epoch |
-| Seed | 42 |
-| Hardware | RTX 5090, PyTorch 2.11 (the ViT runs used an RTX 4090 and PyTorch 2.5.1) |
+![Where the gain came from](docs/figures/x03_where_the_gain_came_from.png)
 
-**Switched off** because they need attention maps or a token grid, which a CNN doesn't have: the bird-box attention loss, the flip-consistency loss, and the box-guided crop. So the CNN never sees the bird bounding boxes.
+| Step | CNN small: test top-1 change | only new right / only old right | p | CNN large: test top-1 change | only new right / only old right | p |
+|---|---|---|---|---|---|---|
+| round 01 → r0 (`auto` aug, no Mixup/CutMix, 300 epochs) | +0.10 | 533 / 528 | 0.90 | +0.17 | 517 / 506 | 0.75 |
+| r0 → r6 (+ weight decay 0.2) | **+3.68** | 518 / 303 | **< 0.0001** | **+4.25** | 534 / 287 | **< 0.0001** |
+| r6 → r8 (+ label smoothing 0.2, drop-path 0.2, SAM for large) | +0.22 | 460 / 447 | 0.69 | **+1.24** | 459 / 388 | **0.016** |
+| **round 01 → round 02 final** | **+4.02** | 655 / 422 | **< 0.0001** | **+5.68** | 651 / 322 | **< 0.0001** |
 
-The data pipeline, optimizer, schedule, EMA, early stopping and metrics are **imported from `../ViT_PatchVisionX/patchvision`** (via [`cnn/_vit.py`](cnn/_vit.py)), so both studies are measured identically. Nothing in the ViT folder was modified.
+* **The new augmentation recipe on its own is a draw.** Removing Mixup/CutMix and switching to `auto` augmentation gave the same accuracy (+0.1 / +0.2, far from significant). It even made the gap slightly larger (+0.7 / +0.8 points), so Mixup/CutMix was holding back memorizing a little, without turning that into accuracy.
+* **Weight decay is the real fix**: about **90 %** of CNN small's total gain and **75 %** of CNN large's. Round 01 had borrowed weight decay 0.05 from the ViT; for these CNNs it was far too low.
+* **The other winners add a little**: nothing measurable for CNN small, +1.2 points for CNN large (its r8 includes SAM).
 
 ---
 
 ## 4. How training went
 
-![Training curves](docs/figures/c04_training_curves.png)
+![Training curves](docs/figures/x04_training_curves.png)
 
-What the six panels show:
-* **Top left, loss:** training loss keeps falling, but validation loss bottoms out early (`cnn_small` at epoch 128 with 2.50, `cnn_large` at epoch 116 with 2.44) and then **rises** (to 2.69 and 2.72 by the end). The model is still getting better at the training photos while getting worse at new ones.
-* **Top middle, accuracy on new photos:** peaks around epochs 140 to 165 (dots), after the loss has already turned. Early stopping and "best epoch" selection protect the final numbers from the later decline.
-* **Top right and bottom left:** accuracy on the training photos goes to **99.8 % / 100 %**, while new photos plateau at 44 to 47 %. The memorizing gap climbs to 53 to 58 points.
-* **Bottom middle:** the learning-rate schedule (10-epoch warm-up, then cosine decay).
+* **Validation top-1 (left):** for the first 100 epochs the two rounds are almost the same. After that round 01 levels off at 42 to 46 % and early stopping ends it (epoch 223 / 200), while round 02 keeps climbing to 48 to 50 %.
+* **Training photos (second panel):** both rounds reach about **100 %** on the training photos, round 02 at about the same speed. Neither recipe stops the memorizing.
+* **Gap (third panel):** round 01's gap keeps growing to the end (CNN small reaches 57 points); round 02's levels off at 50 to 53.
+* **Validation loss (right):** round 02 reaches a lower minimum (CNN small 2.35 vs 2.50, CNN large 2.27 vs 2.44) and rises much less afterwards. Round 01's loss turns up from about epoch 120: the classic sign of over-fitting, which is why early stopping fired.
 
-![Training race](docs/animations/cnn_training_race.gif)
+![Race](docs/animations/x_race_round01_vs_round02.gif)
 
-*The race: validation accuracy (left) separates the two CNNs a little; training accuracy (right) reaches 100 % for both.*
+*The race: validation accuracy (left) and accuracy on the training photos (right). Dashed = round 01, solid = round 02.*
 
-![Memorizing gap](docs/animations/cnn_memorizing_gap.gif)
-
-*The pink area is the memorizing gap for `cnn_small`: the distance between "photos it studied" and "photos it has never seen".*
-
-### EMA weights help a lot
-
-![EMA effect](docs/figures/c05_ema_effect.png)
-
-Evaluating a slow-moving average of the weights instead of the latest weights is **+3.0 points** for `cnn_small` and **+4.2 points** for `cnn_large` on validation accuracy (average over epochs 50 to the end). It is a free, training-time-only trick, and it is on for both CNNs.
+| | CNN small: round 01 | CNN small: round 02 | CNN large: round 01 | CNN large: round 02 |
+|---|---|---|---|---|
+| Epochs run / chosen epoch | 223 / 163 | 300 / 236 | 200 / 140 | 300 / 188 |
+| Training time (RTX 5090) | 33.5 min | 31.1 min | 30.0 min | 31.4 min |
+| Runs needed to get there | 1 | 9 (about 4.7 h) | 1 | 9 (about 4.8 h) |
 
 ---
 
 ## 5. Results in detail
 
-### Numbers
+### 5.1 Confidence: are the numbers honest?
 
-| | `cnn_small` | `cnn_large` |
+![Calibration](docs/figures/x05_calibration.png)
+
+| | CNN small: round 01 | CNN small: round 02 | CNN large: round 01 | CNN large: round 02 |
+|---|---|---|---|---|
+| Average confidence | 36.6 % | 33.4 % | 37.3 % | 35.1 % |
+| Actual accuracy | 43.7 % | 47.7 % | 45.9 % | 51.5 % |
+| ECE | **7.1 %** | 14.3 % | **8.6 %** | 16.4 % |
+
+* Both rounds are **under-confident** (the curves sit above the diagonal): the models are right more often than they say.
+* Round 02 makes this **twice as bad**. Round 02 models are **more accurate but less confident**: label smoothing 0.2 trains them to never put more than 80 % on one species, and weight decay 0.2 keeps their outputs small.
+* Without Mixup/CutMix and with the round 01 settings (round 02's r0), calibration was actually very good (ECE 2.2 % / 4.7 %). The confidence loss comes from the new regularizers, not from dropping Mixup/CutMix.
+* Accuracy is not affected, and this kind of error can be corrected after training with temperature scaling.
+
+### 5.2 Which species improved?
+
+![Species](docs/figures/x06_species.png)
+
+* **CNN small: 131 of 200 species improved**, 63 got worse, 6 stayed the same (median +3.1 F1 points).
+* **CNN large: 151 of 200 species improved**, 48 got worse, 1 stayed the same (median +5.3 F1 points).
+* The improvement is broad: low, middle and high scorers all move up. It is not a few species carrying the average.
+* Single species move a lot in both directions (+26 for Myrtle Warbler with CNN small, −24 for Black footed Albatross with CNN large). With 30 test photos per species, such single-species swings are mostly noise; the count of improved species is the reliable signal.
+
+### 5.3 Photos fixed and broken
+
+![Photos fixed and broken](docs/figures/x07_photos_fixed_and_broken.png)
+
+* **217 test photos** were wrong for **both** CNNs in round 01 and right for both in round 02; only **83** went the other way.
+* Per model (round 02 vs round 01): CNN small fixed 655 photos and broke 422; CNN large fixed 651 and broke 322. Most photos keep their answer: the change is a net shift of 233 (small) and 329 (large) photos, out of 5,794.
+
+### 5.4 CNN small vs CNN large, in each round
+
+| | Round 01 | Round 02 |
 |---|---|---|
-| **Test top-1** | 43.65 % | **45.86 %** |
-| Test top-5 | 69.02 % | **71.16 %** |
-| Test macro-F1 | 43.54 % | **45.79 %** |
-| Validation top-1 at the chosen epoch | 44.5 % | 46.7 % |
-| Calibration error (ECE, lower is better) | **7.07 %** | 8.56 % |
-| Memorizing gap (clean-train minus validation) | 54.7 pts | **53.3 pts** |
-| Chosen epoch / epochs run | 163 / 223 | 140 / 200 |
-| Training time (RTX 5090) | 33.5 min | 30.0 min |
-| Time per epoch | 9.0 s | 9.0 s |
-| Inference, 1 photo (RTX 5090) | 1.55 ms | 1.95 ms |
+| Large minus small, test top-1 | +2.21 | **+3.87** |
+| Only large right / only small right | 478 / 350 | 558 / 334 |
+| p (paired) | 9.8e-6 | **6.1e-14** |
 
-`cnn_large` wins on accuracy but is **less well calibrated** (more over-confident). The two models take the same time per epoch here because data loading, not the network, is the bottleneck at this size. Timings are on a different GPU than the ViT's, so do not compare them with the ViT's numbers.
-
-### Calibration: are the confidence numbers honest?
-
-![Calibration](docs/figures/c09_calibration.png)
-
-Left: when a model says "80 % sure", is it right 80 % of the time? Both CNNs sit below the diagonal, meaning over-confident, and `cnn_large` more so. Right: how many photos fall in each confidence bin.
-
-<details>
-<summary><b>Each run's own plots, as saved by the trainer (click to open)</b></summary>
-
-**cnn_small**
-
-![cnn_small curves](results/cnn_small/seed42/curves.png)
-![cnn_small confusion matrix](results/cnn_small/seed42/test_confusion_matrix.png)
-![cnn_small reliability](results/cnn_small/seed42/test_reliability.png)
-
-**cnn_large**
-
-![cnn_large curves](results/cnn_large/seed42/curves.png)
-![cnn_large confusion matrix](results/cnn_large/seed42/test_confusion_matrix.png)
-![cnn_large reliability](results/cnn_large/seed42/test_reliability.png)
-
-Full per-species tables, predictions for every test photo, and logs are in `results/<run>/seed42/`.
-
-</details>
-
-### Which species are easy and which are hard?
-
-![Species best and worst](docs/figures/c06_species_best_worst.png)
-
-For `cnn_small` the easiest species have a distinctive colour or pattern: Painted Bunting (F1 86), Red headed Woodpecker (83), Downy Woodpecker (80). The hardest are look-alike corvids and sparrows: Fish Crow (9), Lincoln Sparrow (10), American Crow (11).
-
-For `cnn_large`: easiest are Painted Bunting (90), Downy Woodpecker (83), Purple Finch (83); hardest are Pelagic Cormorant (7), Western Wood Pewee (11), Black Tern (12).
-
-![Small vs large per species](docs/figures/c07_small_vs_large_species.png)
-
-`cnn_large` has the higher F1 on **123 of 200** species, `cnn_small` on 73, with 4 ties. So the bigger model is better overall but not everywhere.
-
-### What do the models confuse?
-
-![Confusions](docs/figures/c08_confusions.png)
-
-The mix-ups are what a human birder would struggle with too: **American Crow ↔ Fish Crow**, **Arctic Tern ↔ Common Tern**, **Eared Grebe ↔ Horned Grebe**, **Herring Gull → California Gull**, **Elegant Tern → Caspian Tern**.
-
-### Sample predictions
-
-Twelve test photos spread evenly through the test set (**not hand-picked**). Green = correct, red = wrong. On these 12, `cnn_small` is right on 7 and `cnn_large` on 6, which shows how little a dozen photos can tell you.
-
-![Samples](docs/figures/c10_samples.png)
-
-![Prediction reveal](docs/animations/cnn_prediction_reveal.gif)
-
-Over all 5,794 test photos: both CNNs are right on **2,178** and both are wrong on **2,788**; only `cnn_small` is right on 350, only `cnn_large` on 478. The larger model's gain is real but modest.
+CNN large was ahead in both rounds; the better recipe **widened** its lead. With 2.7× the parameters it gains more from stronger regularization (weight decay 0.2 helped it +4.3 vs +3.7 points). Details in the round READMEs: [round 01, section 5](01_strongaug_mixup_cutmix/README.md#5-results-in-detail) and [round 02, section 7](02_autoaug_nomix_regularization/README.md#7-cnn-small-vs-cnn-large-in-detail).
 
 ---
 
-## 6. Against the Vision Transformer
+## 6. What we learned
 
-| Model | Params | GFLOPs | Top-1 | Top-5 | Macro-F1 | Gap |
-|---|---|---|---|---|---|---|
-| ViT `base` (extras off) | 4.31 M | 1.55 | 39.52 % | 65.12 % | 39.12 % | 59.8 pts |
-| **CNN small** | 4.22 M | 1.40 | 43.65 % | 69.02 % | 43.54 % | 54.7 pts |
-| **CNN large** | 11.28 M | 3.63 | 45.86 % | 71.16 % | 45.79 % | 53.3 pts |
-| **PatchVision-X** (ViT `full`) | 4.27 M | 1.55 | **47.39 %** | **73.59 %** | **47.05 %** | **49.8 pts** |
+1. **Round 01's weak point was weight decay, not augmentation.** 0.05 was borrowed from the ViT; at 0.2 both CNNs gain about 4 points. This is the single most useful finding of the comparison.
+2. **Mixup/CutMix did not help these CNNs.** Removing them (together with the switch to `auto` augmentation) left accuracy unchanged and improved calibration. Stacked augmentation + mixing is not necessary at this data size.
+3. **The combined recipe helps the larger model more** (+5.7 vs +4.0), and CNN large's lead over CNN small grew from 2.2 to 3.9 points.
+4. **Memorizing is reduced, not solved.** The gap fell by only about 3 points; both models still reach about 100 % on their training photos with every recipe tried so far.
+5. **More accurate came with less honest confidence.** Round 02's final models are under-confident (ECE 14 to 16 %); if confidence numbers matter, temperature scaling or the simpler r6 (weight decay 0.2 only) is the choice.
+6. **Running a search costs more**: round 01 was one run per model, round 02 nine. Most of the gain could have been found with two runs (r0 and r6).
 
-* **A plain ViT loses to CNNs on this little data.** The ViT with its extras switched off (`base`) is the worst of the four, 4.1 points behind the same-size CNN.
-* **PatchVision-X is ahead of both CNNs:** +3.8 points over `cnn_small` and +1.5 over `cnn_large`, both significant on the test photos (paired test; details in the [top-level README](../README.md#45-is-the-lead-real-paired-significance-test)).
-* **But the comparison is not perfectly even.** PatchVision-X also trains with bird bounding boxes and flip-consistency, which the CNN doesn't get, and it has had a regularization search that the CNNs haven't.
-
-Full comparison, charts, per-species analysis and the winner discussion: **[top-level README](../README.md)**. A notebook version with live tables is in [`training.ipynb`](training.ipynb).
+**Next**: the ViT and PatchVision-X go through the same round 02 search with the same settings, so the CNN-vs-ViT comparison stays fair. After that, an augmentation experiment that also trains on the original, unchanged photos.
 
 ---
 
 ## 7. Limits
 
-- **One seed.** Every number is seed 42. The proposal needs three seeds; seeds 43 and 44 are not run yet.
-- **Not tuned for the CNN.** It uses the ViT's learning rate (5e-4) and weight decay (0.05) unchanged. A CNN may prefer different values, and a CNN regularization search (stronger augmentation, drop-path, more weight decay) has not been run.
-- **Different hardware for timings.** CNN runs: RTX 5090, PyTorch 2.11. ViT runs: RTX 4090, PyTorch 2.5.1. Accuracy is unaffected; training and inference times are not comparable between the two studies.
-- **Small validation set.** 600 photos (3 per species) decide the best epoch and the early stop, so that choice is noisy.
-- **Test set seen.** All test results were read; any further tuning should use validation only.
+- **One seed.** All numbers are seed 42. The +4 to +6 point gains are large and highly significant on the test photos, but smaller steps (e.g. r6 → r8) could move with another seed.
+- **Not a clean A/B test.** Round 01 → round 02 changed augmentation, mixing, stopping and regularization together; section 3 separates them using round 02's own runs, which shows the order of the steps, not every possible combination.
+- **Round 01 stopped early, round 02 ran 300 epochs.** Round 01's validation was flat or falling when it stopped, so more epochs would not have helped it, but the budgets are not identical.
+- **Test set seen.** All test results were read. Every decision (winners, final run) was made on validation only.
 
 ---
 
-## 8. Run it yourself
+## 8. Reproduce the figures
 
-Run everything from inside this folder. The shared data is read from the repository root (one level up); results are written to `results/<experiment>/seed<seed>/`.
-
-```powershell
-cd CNN_Baseline
-python train.py cnn_small 42
-python train.py cnn_large 42
-python watch_training.py cnn_small 42     # live monitor, in a second terminal
-python docs/make_figures.py               # rebuild every figure and animation on this page
+```bash
+python CNN_Baseline/docs/make_comparison.py
 ```
 
-Or open [`training.ipynb`](training.ipynb) (start Jupyter inside `CNN_Baseline/`). It holds the smoke test, a one-batch dry run, the training, and the CNN-vs-ViT tables and figures. Keep `SMOKE_TEST = True` for a first pass (2 epochs on tiny synthetic data), then set it to `False`.
-
-A finished run is skipped, and an interrupted one resumes from `last.pt`. Model weights (`*.pt`) are not stored in Git, so train a model first before loading it.
-
-<details>
-<summary><b>Load a trained model and predict (click to open)</b></summary>
-
-```python
-import sys, torch
-sys.path.insert(0, ".")                                   # run from inside CNN_Baseline/
-from cnn.config import get_experiment
-from cnn.model import build_model
-
-exp = get_experiment("cnn_small")
-model = build_model(exp.model)
-ck = torch.load("results/cnn_small/seed42/best_model.pt", map_location="cpu", weights_only=False)
-model.load_state_dict(ck["state"])                        # the EMA weights of the chosen epoch
-model.eval()
-# model(x) takes a normalised (B, 3, 224, 224) tensor and returns (B, 200) species scores
-```
-
-</details>
-
-### Layout
+It reads only finished results (`01_strongaug_mixup_cutmix/results/` and `02_autoaug_nomix_regularization/results/`) and writes `docs/figures/x01 … x07`, `docs/animations/x_race_round01_vs_round02.gif` and `docs/facts.txt` (every number quoted on this page). Model weights (`*.pt`) are not stored in Git.
 
 ```
 CNN_Baseline/
-├── README.md               this page
-├── training.ipynb          run + results + CNN vs ViT comparison
-├── train.py  watch_training.py
-├── cnn/
-│   ├── config.py           experiments (cnn_small, cnn_large) and settings
-│   ├── model.py            the CNN
-│   ├── engine.py           training / validation / test loop and everything it saves
-│   ├── experiment.py       one-batch dry run
-│   ├── compare.py          CNN-vs-ViT table and figures
-│   └── _vit.py             makes ../ViT_PatchVisionX/patchvision importable
+├── README.md                         this page: round 01 vs round 02
+├── CNN_small_model_summary.md        architecture, parameters, loss, optimizer, settings, results
+├── CNN_large_model_summary.md
 ├── docs/
-│   ├── make_figures.py     rebuilds every figure and animation on this page
-│   ├── figures/  animations/  facts.txt
-└── results/<experiment>/seed<seed>/    logs, curves, metrics, confusion matrix, predictions
+│   ├── make_comparison.py            figures + facts for this page
+│   ├── facts.txt
+│   ├── figures/                      x01 ... x07
+│   └── animations/                   x_race_round01_vs_round02.gif
+├── 01_strongaug_mixup_cutmix/        round 01: code, results, README
+├── 02_autoaug_nomix_regularization/  round 02: code, results, README
+└── 03_protocol_references/           round 03: reference models for the annotation study (validation only)
 ```

@@ -18,7 +18,7 @@ How much do training-only annotations (boxes and part keypoints) help a small Vi
 | Best epoch | Highest validation top-1; the earliest epoch wins a tie |
 | Seeds | 42, 43 and 44 |
 | Traceability | Every run records its config, environment and git commit |
-| Results folder | New runs go in `results_protocol/`, apart from the earlier runs in `results/` |
+| Results folder | Protocol runs go in `ViT_PatchVisionX/05_annotation_guidance/results/` and `CNN_Baseline/03_protocol_references/results/`, apart from the other rounds (named `results_protocol/` until December 3, 2026) |
 
 The same seed does not give an exact repeat. Two runs of `ovf5_dp0.3_autoaug` with seed 42 gave 53.00% and 53.87% test top-1.
 
@@ -98,3 +98,4 @@ Three seeds give limited power, so every comparison reports the per-seed differe
 | Nov 6, 2026 | 8x8 patches will not run first. After the pilot, 12x12 runs on one seed, and 8x8 runs only if 12x12 gains at least 1.0 point and a speed test shows it is affordable | One full 8x8 run is estimated at 30 to 40 hours, and the main question does not depend on it. Agreed with Samruddhi Chitnis | None yet |
 | Nov 6, 2026 | Added the self-supervised pretraining test | Overfitting remains large, and Cao et al. report large gains from this approach on other models. Added before any guidance or pretraining results existed | None yet |
 | Nov 6, 2026 | Main question and P1 now compare keypoints with boxes. Added the both-signals model, keypoint budget, confused-pair metric and pilot rule | The literature review found that keypoint supervision of attention is already published, and that its accuracy gains can be small. Made before any part-guidance code or results existed | None yet |
+| Dec 3, 2026 | Merged with Samruddhi Chitnis's rounds 02 to 04 and inference study. Protocol runs moved to `ViT_PatchVisionX/05_annotation_guidance/` and `CNN_Baseline/03_protocol_references/`; the shared code moved to `Vision_Transformer/patchvision/` | One repository for both lines of work | No protocol result changed. Rounds 02 to 04 were run outside this protocol: one seed each, with test results seen for every run, including the tuning runs. This must be disclosed with the items in section 5 |

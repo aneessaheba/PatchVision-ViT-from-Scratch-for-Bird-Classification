@@ -1,0 +1,101 @@
+{
+  "row": {
+    "experiment": "g_none",
+    "seed": 42,
+    "best_epoch": 188,
+    "epochs_run": 300,
+    "stopped_early": false,
+    "train_time_s": 9344.751364469528,
+    "sec_per_epoch": 31.149171214898427,
+    "best_val_acc1": 53.0,
+    "val_acc1_at_best": 53.0,
+    "overfit_gap_clean_minus_val": 47.833333333333336,
+    "params_M": 4.272944,
+    "run_dir": "/workspace/PatchVision/ViT_PatchVisionX/results_protocol/g_none/seed42"
+  },
+  "config": {
+    "name": "g_none",
+    "seed": 42,
+    "model": {
+      "img_size": 224,
+      "num_classes": 200,
+      "embed_dim": 256,
+      "depth": 8,
+      "heads": 8,
+      "mlp_ratio": 3.0,
+      "drop": 0.0,
+      "attn_drop": 0.0,
+      "drop_path": 0.3,
+      "patch_size": 16,
+      "tok_groups": 4,
+      "pool_after": null,
+      "pool_ratio": 4,
+      "adj_mode": "hadamard",
+      "use_sparse_gate": true,
+      "use_lfe": true,
+      "keep_abs_pos": false,
+      "use_multiscale": true,
+      "scales": [
+        1,
+        2,
+        4,
+        0
+      ],
+      "restrict_attention": false
+    },
+    "train": {
+      "epochs": 300,
+      "batch_size": 64,
+      "lr": 0.0005,
+      "min_lr": 1e-06,
+      "warmup_epochs": 10,
+      "weight_decay": 0.05,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "grad_clip": 1.0,
+      "label_smoothing": 0.1,
+      "amp": true,
+      "img_size": null,
+      "aug_tier": "auto",
+      "use_mixup_cutmix": true,
+      "use_bbox_loss": false,
+      "bbox_weight": 0.1,
+      "use_ema": true,
+      "ema_decay": 0.999,
+      "use_consistency": true,
+      "cons_logit_weight": 1.0,
+      "cons_attn_weight": 1.0,
+      "use_box_crop": false,
+      "box_crop_prob": 0.3,
+      "box_crop_margin": [
+        0.1,
+        0.4
+      ],
+      "use_part_guidance": false,
+      "part_weight": 0.1,
+      "part_fraction": 1.0,
+      "track_part_localization": true,
+      "pretrain_run": null,
+      "best_metric": "acc1",
+      "early_stop_patience": 0,
+      "early_stop_start": 30,
+      "clean_eval_every": 5,
+      "clean_eval_size": 600,
+      "snapshot_every": 10,
+      "weights_every": 50,
+      "plot_every": 10
+    }
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+    "torch": "2.11.0+cu128",
+    "cuda_available": true,
+    "git_commit": "a90ab2c631b475681f94f3e3a9747cac95d9da40",
+    "torchvision": "0.26.0+cu128",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "cuda": "12.8"
+  }
+}

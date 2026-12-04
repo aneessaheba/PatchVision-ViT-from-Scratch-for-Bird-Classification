@@ -1,0 +1,8 @@
+==================================================================================================================================
+RUN g_keypoints | seed 42 | device cuda | AMP True (torch.bfloat16)
+model  4.27 M params | ModelConfig(img_size=224, num_classes=200, embed_dim=256, depth=8, heads=8, mlp_ratio=3.0, drop=0.0, attn_drop=0.0, drop_path=0.3, tok_groups=4, pool_after=None, pool_ratio=4, adj_mode='hadamard', use_sparse_gate=True, use_lfe=True, keep_abs_pos=False, use_multiscale=True, scales=(1, 2, 4, 0), restrict_attention=False)
+train  TrainConfig(epochs=300, batch_size=64, lr=0.0005, min_lr=1e-06, warmup_epochs=10, weight_decay=0.05, betas=(0.9, 0.999), grad_clip=1.0, label_smoothing=0.1, amp=True, aug_tier='auto', use_mixup_cutmix=True, use_bbox_loss=False, bbox_weight=0.1, use_ema=True, ema_decay=0.999, use_consistency=True, cons_logit_weight=1.0, cons_attn_weight=1.0, use_box_crop=False, box_crop_prob=0.3, box_crop_margin=(0.1, 0.4), use_part_guidance=True, part_weight=0.1, part_fraction=1.0, track_part_localization=True, pretrain_run=None, best_metric='acc1', early_stop_patience=0, early_stop_start=30, clean_eval_every=5, clean_eval_size=600, snapshot_every=10, weights_every=50, plot_every=10)
+data   splits {'train': 5394, 'val': 600, 'test': 5794} | classes 200 | steps/epoch 84 | total steps 25,200
+==================================================================================================================================
+
+------------------------------------------------------------ EPOCH 001/300 ------------------------------------------------------------

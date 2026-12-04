@@ -1,0 +1,40 @@
+full: val 48.50 test 47.39 top5 73.59 f1 47.05 gap 49.8 ece 5.95 attn 0.660 best_ep 153 epochs 213 71 min 20.1 s/ep conf 41.5 latency 15.0
+e4: val 53.33 test 53.00 top5 78.10 f1 52.74 gap 46.8 ece 10.45 attn 0.656 best_ep 252 epochs 300 277 min 55.5 s/ep conf 42.5 latency 48.6
+r03: val 54.00 test 54.82 top5 79.24 f1 54.56 gap 45.3 ece 18.33 attn 0.722 best_ep 295 epochs 300 147 min 29.4 s/ep conf 36.5 latency 13.7
+r04: val 47.83 test 45.84 top5 72.42 f1 45.60 gap 45.5 ece 14.77 attn 0.763 best_ep 262 epochs 300 148 min 29.5 s/ep conf 31.1 latency 13.6
+dino: first step entropy 7.145; step-20 entropy 7.998; epoch-mean entropy min 7.519 @ 8 max 8.268 @ 57 final 7.981; loss first 8.258 min 7.916 final 8.083; kNN max 2.33 @ 230 final 2.17; total 239 min, median 47.5 s/ep
+features random weights: kNN 1.50 cos 0.988 erank 29.2
+features DINO epoch 50: kNN 1.00 cos 0.455 erank 7.0
+features DINO epoch 100: kNN 1.67 cos 0.279 erank 6.4
+features DINO epoch 150: kNN 1.50 cos 0.413 erank 5.7
+features DINO epoch 200: kNN 2.00 cos 0.450 erank 4.9
+features DINO epoch 250: kNN 2.50 cos 0.464 erank 5.1
+features DINO epoch 300: kNN 2.17 cos 0.475 erank 5.1
+features round 03 (supervised): kNN 52.67 cos 0.027 erank 165.6
+features round 04 (DINO + supervised): kNN 41.67 cos 0.019 erank 144.0
+r04 vs r03: diff -8.96 n10 254 n01 773 p 1.9e-61
+r04 vs e4: diff -7.15 n10 302 n01 716 p 2.2e-39
+r04 vs full: diff -1.52 n10 464 n01 552 p 6.3e-03
+e4: lowest val loss 2.049 @ 193, final 2.080; clean >=99 first @ 210; final clean 99.5; final gap 46.5; final gate 0.482 sparsity 0.0121; final val 53.00
+  e4 val at epochs: 1: 0.67, 5: 1.67, 10: 5.33, 20: 10.50, 30: 20.00, 50: 29.50, 100: 45.17, 150: 49.83, 200: 51.67, 250: 52.67, 300: 53.00
+r03: lowest val loss 2.062 @ 189, final 2.126; clean >=99 first @ 245; final clean 99.3; final gap 45.3; final gate 0.497 sparsity 0.0000; final val 54.00
+  r03 val at epochs: 1: 0.33, 5: 2.50, 10: 4.67, 20: 12.50, 30: 20.83, 50: 29.83, 100: 43.17, 150: 49.50, 200: 52.50, 250: 53.50, 300: 54.00
+r04: lowest val loss 2.417 @ 248, final 2.433; clean >=99 first @ None; final clean 94.7; final gap 48.0; final gate 0.499 sparsity 0.0000; final val 46.67
+  r04 val at epochs: 1: 0.50, 5: 2.17, 10: 4.00, 20: 7.17, 30: 10.83, 50: 20.00, 100: 31.33, 150: 39.17, 200: 44.00, 250: 47.33, 300: 46.67
+full val attn peak 0.701 @ 36, final 0.656
+e4 val attn peak 0.671 @ 48, final 0.655
+r03 val attn peak 0.759 @ 40, final 0.720
+r04 val attn peak 0.770 @ 120, final 0.761
+r04 vs r03: diff -8.96 n10 254 n01 773 p 1.9e-61; both right 2404 both wrong 2363; species better 25 worse 174 same 1 median -8.94
+  species gains: Elegant Tern +16.3, Bronzed Cowbird +14.3, Whip poor Will +12.6 | losses: Winter Wren -37.4, Northern Waterthrush -33.2, Pied billed Grebe -32.4
+full species: median 47.6; >80 5; <20 17; =0 0
+e4 species: median 54.3; >80 12; <20 6; =0 0
+r03 species: median 56.7; >80 12; <20 6; =0 0
+r04 species: median 44.9; >80 2; <20 17; =0 1
+easiest: Evening Grosbeak 86.2, Green Violetear 84.7, Painted Bunting 80.0, Yellow headed Blackbird 79.3, Hooded Merganser 79.3, Green Jay 78.6, Red bellied Woodpecker 78.1, Rose breasted Grosbeak 77.8, White breasted Kingfisher 77.8, Purple Finch 77.8
+hardest: Herring Gull 0.0, Western Wood Pewee 7.1, Mockingbird 7.4, American Crow 8.9, Black Tern 13.6, Vesper Sparrow 14.5, Pomarine Jaeger 15.2, Long tailed Jaeger 15.7, Bank Swallow 15.9, Yellow bellied Flycatcher 16.3
+confusions: Anna Hummingbird → Ruby throated Hummingbird 8; Long tailed Jaeger → Pomarine Jaeger 8; Western Gull → California Gull 8; Western Wood Pewee → Olive sided Flycatcher 8; Glaucous winged Gull → California Gull 7; Great Grey Shrike → Loggerhead Shrike 7; Great Crested Flycatcher → Tropical Kingbird 7; Artic Tern → Common Tern 7; Black billed Cuckoo → Yellow billed Cuckoo 7; Vermilion Flycatcher → Scarlet Tanager 7; Herring Gull → California Gull 7; American Crow → Common Raven 6
+models: Round 03 (random start) 54.82 (4.27 M); Round 01 E4 53.00 (4.27 M); CNN large (round 02 r8) 51.52 (11.28 M); CNN small (round 02 r8) 47.65 (4.22 M); Round 01 `full` 47.39 (4.27 M); Round 04 (DINO start) 45.84 (4.27 M); Plain ViT (round 02 r8) 42.03 (4.31 M)
+r04 vs Plain ViT (round 02 r8): diff +3.83 n10 662 n01 440 p 2.4e-11
+r04 vs CNN small (round 02 r8): diff -1.78 n10 569 n01 672 p 3.8e-03
+r04 vs CNN large (round 02 r8): diff -5.64 n10 454 n01 781 p 1.0e-20
