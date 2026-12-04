@@ -99,6 +99,8 @@ class TrainConfig:
     # --- data (tiers are defined in preprocess_config.json) ---
     img_size: Optional[int] = None    # None: the size in preprocess_config.json (224); must be a multiple of patch_size
     aug_tier: str = "strong"          # none | basic | strong | auto
+    images_per_class: Optional[int] = None   # None: every training image. N: keep N per species (data-size sweep);
+                                      # the kept images are repeated so an epoch has the same number of steps
     use_mixup_cutmix: bool = True
 
     # --- our small-data / anti-overfitting components ---
@@ -289,8 +291,65 @@ def patch_trials() -> Dict[str, Dict[str, Any]]:
     return trials
 
 
+def component_trials() -> Dict[str, Dict[str, Any]]:
+    """Leave-one-out on the g_box recipe (the E4 recipe under docs/PROTOCOL.md): g_box with one component removed, plus
+    one run that keeps the learnable position embedding. Compare each with g_box."""
+    recipe = guidance_trials()["g_box"]
+    changes = {
+        "lfe": ({"use_lfe": False}, {}, "without the local feature block"),
+        "multiscale": ({"use_multiscale": False}, {}, "without multi-scale head groups"),
+        "gate": ({"use_sparse_gate": False}, {}, "without the sparse gate"),
+        "bbox": ({}, {"use_bbox_loss": False}, "without the bird-box attention loss"),
+        "boxcrop": ({}, {"use_box_crop": False}, "without the box-guided crop"),
+        "cons": ({}, {"use_consistency": False}, "without the flip-consistency loss"),
+        "ema": ({}, {"use_ema": False}, "without EMA weights"),
+    }
+    trials = {}
+    for key, (model, train, change) in changes.items():
+        trials[f"g_box-{key}"] = {"base": "full", "model": {**recipe["model"], **model},
+                                  "train": {**recipe["train"], **train}, "change": f"g_box {change}"}
+    trials["g_box+abspos"] = {"base": "full", "model": {**recipe["model"], "keep_abs_pos": True},
+                              "train": dict(recipe["train"]), "change": "g_box that also keeps the position embedding"}
+    return trials
+
+
+def depth_trials() -> Dict[str, Dict[str, Any]]:
+    """The proposal's depth experiment on the g_box recipe. g_box itself has 8 blocks; pooling stays after half of them."""
+    recipe = guidance_trials()["g_box"]
+    return {f"g_box_d{depth}": {"base": "full", "model": {**recipe["model"], "depth": depth},
+                                "train": dict(recipe["train"]), "change": f"g_box with {depth} blocks"}
+            for depth in (2, 4, 6)}
+
+
+def recipe_trials() -> Dict[str, Dict[str, Any]]:
+    """Guidance trials with round 03's regularizers (drop-path 0.4, label smoothing 0.2, weight decay 0.2).
+    <name>_r3 differs from <name> only in those three settings."""
+    source = {**guidance_trials(), **patch_trials()}
+    trials = {}
+    for name in ("g_none", "g_box", "g_keypoints", "g_both", "g_keypoints_p12", "g_both_p12"):
+        spec = copy.deepcopy(source[name])
+        spec["model"]["drop_path"] = 0.4
+        spec["train"].update(label_smoothing=0.2, weight_decay=0.2)
+        spec["change"] += "; drop-path 0.4, label smoothing 0.2, weight decay 0.2"
+        trials[f"{name}_r3"] = spec
+    return trials
+
+
+def data_trials() -> Dict[str, Dict[str, Any]]:
+    """Data-size sweep: the three guidance settings with 5 or 10 training images per species (the full set has 27)."""
+    trials = {}
+    for name in ("g_none", "g_box", "g_keypoints"):
+        for count in (5, 10):
+            spec = copy.deepcopy(guidance_trials()[name])
+            spec["train"]["images_per_class"] = count
+            spec["change"] += f"; {count} training images per species"
+            trials[f"{name}_n{count}"] = spec
+    return trials
+
+
 def all_trials() -> Dict[str, Dict[str, Any]]:
-    return {**overfit_trials(), **combined_trials(), **architecture_trials(), **guidance_trials(), **patch_trials()}
+    return {**overfit_trials(), **combined_trials(), **architecture_trials(), **guidance_trials(), **patch_trials(),
+            **component_trials(), **depth_trials(), **recipe_trials(), **data_trials()}
 
 
 def get_trial(name: str, seed: int = 42) -> ExperimentConfig:

@@ -161,6 +161,20 @@ def select_annotated_images(records: Sequence[dict], fraction: float, seed: int)
     return chosen
 
 
+def select_per_class(records: Sequence[dict], count: int, seed: int) -> List[dict]:
+    """`count` records per label, chosen at random with `seed` and returned in their original order. A label with
+    fewer records keeps them all."""
+    rng = np.random.RandomState(seed)
+    by_class: Dict[int, List[int]] = {}
+    for i, r in enumerate(records):
+        by_class.setdefault(int(r["label"]), []).append(i)
+    kept: List[int] = []
+    for label in sorted(by_class):
+        rows = by_class[label]
+        kept.extend(rows[j] for j in rng.permutation(len(rows))[:count])
+    return [records[i] for i in sorted(kept)]
+
+
 def flip_part_points(points: torch.Tensor, flip_order: Sequence[int]) -> torch.Tensor:
     """Part points of a mirrored image: (..., P, 3) -> mirrored x, with left and right parts swapped."""
     out = points[..., list(flip_order), :].clone()
@@ -398,6 +412,11 @@ def build_loaders(info: DataInfo, tc: TrainConfig, seed: int, num_workers: int, 
           "val": CUBDataset(info.val_csv, ev_tf, info.bboxes, info.cub_root),
           "test": CUBDataset(info.test_csv, ev_tf, info.bboxes, info.cub_root)}
     clean_full = CUBDataset(info.train_csv, ev_tf, info.bboxes, info.cub_root)
+    if tc.images_per_class is not None:                       # data-size sweep: fewer images, same steps per epoch
+        full_size = len(ds["train"])
+        kept = select_per_class(ds["train"].records, tc.images_per_class, seed)
+        ds["train"].records = [kept[i % len(kept)] for i in range(full_size)]
+        clean_full.records = kept
     n_clean = min(tc.clean_eval_size, len(clean_full))
     ds["train_clean"] = Subset(clean_full, np.linspace(0, len(clean_full) - 1, n_clean).astype(int).tolist())
     ds["train_clean"].class_names = clean_full.class_names
