@@ -1,5 +1,8 @@
 """Experiment definitions for the CNN study.
 
+Guided runs (`<name>_guided`) give the CNN the same training-only bird boxes as the ViT's g_box: the box-guided crop,
+and the box-attention loss applied to the class activation map of the last feature map (cnn/model.py).
+
 Both CNNs use the SAME training recipe as the ViT 'full' run (data, augmentation, mixup/CutMix, label smoothing,
 AdamW, warm-up + cosine, EMA, early stopping on validation).  The ViT-only parts are switched off because a CNN
 has no attention maps and no token grid:  box-attention loss, flip-consistency loss, box-guided crop.
@@ -64,6 +67,27 @@ _TUNING = {
 }
 for _name, (_model, _train) in _TUNING.items():
     CNN_SUITE[f"cnn_small_{_name}"] = {"model": {"widths": (39, 78, 156, 312), **_model}, "train": {**_CNN_TRAIN, **_train}}
+
+
+# The CNN recipe found in round 02 (CNN_Baseline/02_autoaug_nomix_regularization, r8 for CNN small), here under
+# docs/PROTOCOL.md: auto augmentation, no Mixup/CutMix, drop-path 0.2, label smoothing 0.2, weight decay 0.2.
+_R2 = ({"resnet_drop_path": 0.2},
+       {"aug_tier": "auto", "use_mixup_cutmix": False, "label_smoothing": 0.2, "weight_decay": 0.2})
+CNN_SUITE["cnn_small_r2"] = {"model": {**CNN_SUITE["cnn_small"]["model"], **_R2[0]}, "train": {**_CNN_TRAIN, **_R2[1]}}
+
+# Bird boxes during training only, for the ViT-vs-CNN comparison with guidance (P4 in docs/PROTOCOL.md).
+_GUIDED = {"use_bbox_loss": True, "use_box_crop": True}
+for _name in ("cnn_small", "cnn_small_r2"):
+    _spec = copy.deepcopy(CNN_SUITE[_name])
+    _spec["train"].update(_GUIDED)
+    CNN_SUITE[f"{_name}_guided"] = _spec
+
+# Data-size sweep: 5 or 10 training images per species (the full set has 27), with and without boxes.
+for _name in ("cnn_small", "cnn_small_guided"):
+    for _count in (5, 10):
+        _spec = copy.deepcopy(CNN_SUITE[_name])
+        _spec["train"]["images_per_class"] = _count
+        CNN_SUITE[f"{_name}_n{_count}"] = _spec
 
 
 def _build(cls, d: Dict[str, Any]):

@@ -67,9 +67,21 @@ class CompactResNet(nn.Module):
                 if isinstance(m, BasicBlock):
                     nn.init.zeros_(m.bn2.weight)
 
+    def features(self, x: torch.Tensor) -> torch.Tensor:
+        """The last feature map, (B, C, 7, 7) for a 224 x 224 image."""
+        return self.stages(self.stem(x))
+
+    def classify(self, feats: torch.Tensor) -> torch.Tensor:
+        return self.head(self.dropout(torch.flatten(self.pool(feats), 1)))
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = self.stages(self.stem(x))
-        return self.head(self.dropout(torch.flatten(self.pool(x), 1)))
+        return self.classify(self.features(x))
+
+    def class_activation(self, feats: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
+        """Class activation map of each image's label (Zhou et al., CVPR 2016) as a distribution over positions,
+        (B, H*W). The logit is the mean of this map before the softmax, so it shows where the evidence comes from."""
+        cam = (feats.float() * self.head.weight[labels].float()[:, :, None, None]).sum(1)
+        return torch.softmax(cam.flatten(1), dim=-1)
 
 
 def build_model(cfg: CNNConfig) -> nn.Module:

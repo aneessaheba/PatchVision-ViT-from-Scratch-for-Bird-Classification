@@ -32,8 +32,8 @@ import torch.nn.functional as F
 
 from . import _vit  # noqa: F401
 from patchvision.data import MixupCutmix, build_loaders, load_data_info
-from patchvision.losses import SoftTargetCrossEntropy, smooth_one_hot
-from patchvision.metrics import MetricTracker, measure_efficiency
+from patchvision.losses import BBoxAttentionLoss, SoftTargetCrossEntropy, smooth_one_hot
+from patchvision.metrics import MetricTracker, box_to_patch_mask, measure_efficiency
 from patchvision.optim import build_optimizer, build_scheduler
 from patchvision.regularization import EarlyStopping, ModelEMA
 from patchvision.utils import Logger, count_parameters, env_info, fmt_time, get_device, save_json, seed_everything
@@ -128,6 +128,9 @@ class CNNTrainer:
         self.amp = (self.use_amp, self.amp_dtype)
         self.scaler = torch.amp.GradScaler("cuda") if (self.use_amp and self.amp_dtype == torch.float16) else None
         self.ce = SoftTargetCrossEntropy()
+        self.box_loss = BBoxAttentionLoss() if tc.use_bbox_loss else None
+        if self.box_loss is not None and not hasattr(self.model, "class_activation"):
+            raise ValueError(f"use_bbox_loss needs a model with class activation maps; {mc.arch} has none")
         mx = self.info.mixcfg
         self.mixer = (MixupCutmix(self.info.num_classes, mx["mixup_alpha"], mx["cutmix_alpha"], mx["p_cutmix"],
                                   tc.label_smoothing) if tc.use_mixup_cutmix else None)
@@ -180,7 +183,7 @@ class CNNTrainer:
         model.train()
         tracker = MetricTracker(self.info.num_classes)
         n_steps, t_epoch = len(loader), time.time()
-        loss_sum = gnorm_sum = data_time = 0.0
+        loss_sum = gnorm_sum = data_time = box_sum = in_box_sum = 0.0
         skipped = 0
         lr_first = self.opt.param_groups[0]["lr"]
         if dev.type == "cuda":
@@ -198,9 +201,21 @@ class CNNTrainer:
             B = x.shape[0]
 
             lr_now = self.opt.param_groups[0]["lr"]
+            box_l, in_box = 0.0, float("nan")
             with torch.autocast(dev.type, dtype=self.amp_dtype, enabled=self.use_amp):
-                logits = model(x)
-            loss = self.ce(logits.float(), soft)
+                if self.box_loss is None:
+                    logits = model(x)
+                else:
+                    feats = model.features(x)
+                    logits = model.classify(feats)
+            ce = self.ce(logits.float(), soft)
+            loss = ce
+            if self.box_loss is not None:                         # training-only bird boxes, as in the ViT's g_box
+                cam = model.class_activation(feats, hard)
+                box_term, mass, valid = self.box_loss([cam], box_to_patch_mask(m, feats.shape[-1]))
+                loss = ce + tc.bbox_weight * box_term
+                box_l = box_term.item()
+                in_box = ((mass * valid).sum() / valid.sum().clamp_min(1.0)).item()
             if not torch.isfinite(loss):
                 skipped += 1
                 log(f"  !! step {step}: non-finite loss ({loss.item()}) -> step skipped")
@@ -228,29 +243,35 @@ class CNNTrainer:
             pred5 = lg.topk(min(5, lg.shape[1]), 1).indices
             a1 = (pred5[:, 0] == hard).float().mean().item() * 100
             a5 = (pred5 == hard[:, None]).any(1).float().mean().item() * 100
-            lval = loss.item()
+            lval, ce_val = loss.item(), ce.item()
             tracker.update(lg, hard, lval)
-            loss_sum += lval
+            loss_sum += ce_val
+            box_sum += box_l
+            in_box_sum += 0.0 if in_box != in_box else in_box
             gnorm_sum += gnorm
             data_time += t_data
             ips = B / max(1e-9, step_time + t_data)
             eta_epoch = (time.time() - t_epoch) / step * (n_steps - step)
             mem = torch.cuda.max_memory_allocated() / 1e9 if dev.type == "cuda" else 0.0
-            # The "(ce | bbox | cons)" and "in-box" fields are zeros: they only keep this line parseable by the ViT
-            # study's live monitor (watch_training.py), which reads the same format.
+            # The "cons" fields are zeros, and "bbox" and "in-box" are zeros without box guidance: they keep this line
+            # parseable by the ViT study's live monitor (watch_training.py), which reads the same format.
             line = (f"[E{epoch:03d}/{tc.epochs} | S{step:03d}/{n_steps} | g{self.global_step:06d}] "
-                    f"loss {lval:.4f} (ce {lval:.4f} | bbox 0.0000 | cons 0.0000/0.0000) | "
-                    f"acc1 {a1:5.1f}% acc5 {a5:5.1f}% | in-box 0.000 | {mixinfo['type']}(lam={mixinfo['lam']:.2f}) | "
+                    f"loss {lval:.4f} (ce {ce_val:.4f} | bbox {box_l:.4f} | cons 0.0000/0.0000) | "
+                    f"acc1 {a1:5.1f}% acc5 {a5:5.1f}% | in-box {0.0 if in_box != in_box else in_box:.3f} | "
+                    f"{mixinfo['type']}(lam={mixinfo['lam']:.2f}) | "
                     f"lr {lr_now:.3e} | gnorm {gnorm:6.3f} | {ips:5.0f} img/s (data wait {t_data * 1000:4.0f} ms) | "
                     f"mem {mem:.2f} GB | step {step_time:.2f}s | epoch ETA {fmt_time(eta_epoch)}")
             log(line, show=(step % self.step_print_every == 0 or step == n_steps))
-            step_rows.append({"epoch": epoch, "step": step, "global_step": self.global_step, "total": lval, "ce": lval,
+            step_rows.append({"epoch": epoch, "step": step, "global_step": self.global_step, "total": lval, "ce": ce_val,
+                              "attn": box_l, "attn_in_box": in_box,
                               "acc1": a1, "acc5": a5, "lr": lr_now, "gnorm": gnorm, "img_per_s": ips,
                               "data_wait_ms": t_data * 1000, "mem_gb": mem, "mix": mixinfo["type"],
                               "lam": mixinfo["lam"]})
             t_prev = time.time()
         res = tracker.compute()
         n = max(1, n_steps - skipped)
+        if self.box_loss is not None:
+            res.update({"attn": box_sum / n, "attn_in_box": in_box_sum / n})
         res.update({"ce": loss_sum / n, "gnorm": gnorm_sum / n, "lr_first": lr_first,
                     "lr_last": self.opt.param_groups[0]["lr"], "time_s": time.time() - t_epoch,
                     "data_wait_frac": data_time / max(1e-9, time.time() - t_epoch), "skipped": skipped})
@@ -282,7 +303,7 @@ class CNNTrainer:
                             "uses_ema": self.ema is not None, "val": va}, rd / "best_model.pt")
             stop = self.stopper.step(score, epoch)
 
-            # `train_loss` / `train_ce` are both the CE here; the column names match the ViT history.csv so the
+            # `train_loss` includes the box term when box guidance is on; the column names match the ViT history.csv so the
             # ViT plotting and comparison helpers work on CNN runs unchanged.
             rec = {"epoch": epoch, **{f"train_{k}": v for k, v in tr.items()}, **{f"val_{k}": v for k, v in va.items()},
                    "valraw_acc1": va_raw["acc1"] if va_raw else np.nan, "valraw_loss": va_raw["loss"] if va_raw else np.nan,
